@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../App';
 import { StoreProvider } from '../store';
@@ -130,27 +130,30 @@ describe('meals', () => {
     expect(meal.components.find((c) => c.name === 'Almonds')!.amount).toBe(0.25);
   });
 
-  it('enters a custom meal from a ChatGPT reply and saves it as a preset', async () => {
+  it('enters a custom meal with only a name and seven values, and saves it as a preset', async () => {
     const u = userEvent.setup();
     renderApp(ready());
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
     await u.click(screen.getAllByRole('button', { name: '+ Add' })[4]); // dinner
     await u.click(screen.getByRole('button', { name: /custom meal/i }));
     const dialog = screen.getByRole('dialog', { name: 'Custom meal' });
+    // Only the name and the seven values are inputs.
+    expect(within(dialog).getAllByRole('textbox')).toHaveLength(1);
+    expect(within(dialog).getAllByRole('spinbutton')).toHaveLength(7);
+    expect(within(dialog).queryByText('Ingredients')).toBeNull();
     await u.type(within(dialog).getByLabelText('Name'), 'Salmon bowl');
-    await u.click(within(dialog).getByText(/get values from chatgpt/i));
-    fireEvent.change(within(dialog).getByLabelText('3. Paste the reply'), {
-      target: { value: 'Calories: 640\nProtein (g): 44\nCarbohydrates (g): 55\nFat (g): 24\nFibre (g): 6\nSugar (g): 8\nSodium (mg): 980' },
-    });
-    await u.click(within(dialog).getByRole('button', { name: '4. Fill in values' }));
-    expect(within(dialog).getByText('Filled 7 of 7 values. Check them below.')).toBeTruthy();
+    const values: [string, string][] = [
+      ['Calories (kcal)', '640'], ['Protein (g)', '44'], ['Carbs (g)', '55'], ['Fat (g)', '24'],
+      ['Fibre (g)', '6'], ['Sugar (g)', '8'], ['Sodium (mg)', '980'],
+    ];
+    for (const [label, v] of values) await u.type(within(dialog).getByLabelText(label), v);
     expect(within(dialog).getByText('High sodium')).toBeTruthy();
     expect(within(dialog).getByText('Fat above limit')).toBeTruthy();
     await u.click(within(dialog).getByLabelText(/also save as a reusable meal/i));
     await u.click(within(dialog).getByRole('button', { name: /add to dinner/i }));
     const d = stored();
     expect(d.meals[0]).toMatchObject({ name: 'Salmon bowl', category: 'dinner' });
-    expect(d.meals[0].components[0].nutrients.sodium).toBe(980);
+    expect(d.meals[0].components[0].nutrients).toEqual({ calories: 640, protein: 44, carbs: 55, fat: 24, fibre: 6, sugar: 8, sodium: 980 });
     expect(d.presets.some((p) => p.name === 'Salmon bowl')).toBe(true);
 
     // Reuse it from the saved meals.

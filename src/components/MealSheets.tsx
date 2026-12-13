@@ -134,6 +134,28 @@ function LlmHelper({ draft, setDraft }: { draft: MealDraft; setDraft: (d: MealDr
   );
 }
 
+/** A custom meal is one plain "serving" with typed-in values. */
+const isSimple = (d: MealDraft) =>
+  d.components.length === 1 && d.components[0].unit === 'serving' && d.components[0].baseAmount === 1 && d.components[0].amount === 1 && d.servings === 1;
+
+/** Custom meal form: the name and the seven values. Nothing else. */
+function SimpleMealForm({ draft, setDraft }: { draft: MealDraft; setDraft: (d: MealDraft) => void }) {
+  const { data } = useStore();
+  const c = draft.components[0];
+  return (
+    <>
+      <label className="field">
+        <span>Name</span>
+        <input type="text" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value, components: [{ ...c, name: e.target.value || 'Meal' }] })} placeholder="e.g. Chicken stir-fry" />
+      </label>
+      <NutrientGrid c={c} onChange={(nc) => setDraft({ ...draft, components: [nc] })} />
+      <div aria-live="polite">
+        {Object.values(c.nutrients).some((v) => v > 0) && <RatingBadge rating={rateMealEntry(draft, data.settings)} />}
+      </div>
+    </>
+  );
+}
+
 /** Shared editor for meal entries and presets. The rating updates on every change. */
 function MealEditor({ draft, setDraft, showLlm }: { draft: MealDraft; setDraft: (d: MealDraft) => void; showLlm: boolean }) {
   const { data } = useStore();
@@ -292,7 +314,7 @@ export function CustomMealSheet({ date, category, presetId, onClose }: { date: I
       onClose={onClose}
       footer={<button type="button" className="btn" disabled={!valid(draft)} onClick={save}>Add to {CATEGORY_LABELS[draft.category].toLowerCase()}</button>}
     >
-      <MealEditor draft={draft} setDraft={setDraft} showLlm={!preset} />
+      {preset ? <MealEditor draft={draft} setDraft={setDraft} showLlm={false} /> : <SimpleMealForm draft={draft} setDraft={setDraft} />}
       <label className="check">
         <input type="checkbox" checked={savePreset} onChange={(e) => setSavePreset(e.target.checked)} />
         <span>Also save as a reusable meal{preset ? ' (new copy)' : ''}</span>
@@ -342,7 +364,7 @@ export function EditMealSheet({ mealId, onClose }: { mealId: string; onClose: ()
         </>
       }
     >
-      <MealEditor draft={draft} setDraft={setDraft} showLlm />
+      {!meal.presetId && isSimple(draft) ? <SimpleMealForm draft={draft} setDraft={setDraft} /> : <MealEditor draft={draft} setDraft={setDraft} showLlm />}
       <button type="button" className="btn-soft btn-block" disabled={!valid(draft)} onClick={asPreset}>Save as reusable meal</button>
       {msg && <p className="small" role="status">✓ {msg}</p>}
     </Sheet>
