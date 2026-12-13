@@ -161,6 +161,23 @@ describe('meals', () => {
     expect(stored().meals).toHaveLength(2);
   });
 
+  it('manages saved meals in Settings, reached from Add a meal', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: '+ Add meal' }));
+    await u.click(screen.getByRole('button', { name: /manage saved meals/i }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const section = document.getElementById('saved-meals') as HTMLDetailsElement;
+    expect(section.open).toBe(true);
+    await u.click(within(section).getByText('CLIF Builder bar'));
+    const dialog = screen.getByRole('dialog', { name: 'Edit saved meal' });
+    const name = within(dialog).getByLabelText('Name');
+    await u.clear(name);
+    await u.type(name, 'CLIF bar');
+    await u.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(stored().presets.find((p) => p.id === 'p-clif')!.name).toBe('CLIF bar');
+  });
+
   it('shows the history table with coloured cells', async () => {
     const u = userEvent.setup();
     const d = ready();

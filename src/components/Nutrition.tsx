@@ -11,7 +11,7 @@ import { MEAL_CATEGORIES, NUTRIENT_KEYS } from '../types';
 import { Card, LightDot, RatingBadge, Segmented } from './ui';
 import { DailyNutrition } from './DailyNutrition';
 
-type View = 'log' | 'history' | 'presets';
+type View = 'log' | 'history';
 
 export function Nutrition() {
   const [view, setView] = useState<View>('log');
@@ -21,11 +21,9 @@ export function Nutrition() {
       <Segmented label="Nutrition view" value={view} onChange={setView} options={[
         { value: 'log', label: 'Log' },
         { value: 'history', label: 'History' },
-        { value: 'presets', label: 'Saved meals' },
       ]} />
       {view === 'log' && <MealLog />}
       {view === 'history' && <History />}
-      {view === 'presets' && <Presets />}
     </div>
   );
 }
@@ -180,7 +178,8 @@ function History() {
   );
 }
 
-function Presets() {
+/** Saved meals (presets). Shown in Settings. */
+export function SavedMeals() {
   const { data } = useStore();
   const open = useOpenSheet();
   return (
@@ -190,7 +189,8 @@ function Presets() {
         const list = data.presets.filter((p) => p.category === cat);
         if (list.length === 0) return null;
         return (
-          <Card key={cat} title={CATEGORY_LABELS[cat]}>
+          <div key={cat} style={{ marginTop: 14 }}>
+            <h3>{CATEGORY_LABELS[cat]}</h3>
             <ul className="list">
               {list.map((p) => {
                 const t = mealNutrients(p);
@@ -208,7 +208,7 @@ function Presets() {
                 );
               })}
             </ul>
-          </Card>
+          </div>
         );
       })}
       <p className="tiny muted">EST. = some values are estimates. Open a meal to check and correct them.</p>

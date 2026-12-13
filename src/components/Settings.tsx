@@ -10,6 +10,7 @@ import type { AppData, Thresholds } from '../types';
 import { MEAL_CATEGORIES, NUTRIENT_KEYS } from '../types';
 import { Card, Fold, NumberInput } from './ui';
 import { WeeklyPlan, WorkoutEditor } from './PlanEditors';
+import { SavedMeals } from './Nutrition';
 import { clearSettingsSection, peekSettingsSection } from '../sheets';
 import { BodyFields } from './MeasurementSheet';
 
@@ -32,6 +33,9 @@ export function Settings() {
       </Fold>
       <Fold id="weekly-plan" title="Weekly plan" open={target === 'weekly-plan'}>
         <WeeklyPlan />
+      </Fold>
+      <Fold id="saved-meals" title="Saved meals" open={target === 'saved-meals'}>
+        <SavedMeals />
       </Fold>
       <MealTargetsCard />
       <ThresholdsCard />

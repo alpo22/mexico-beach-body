@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '../store';
-import { useOpenSheet } from '../sheets';
+import { requestSettingsSection, useGoTab, useOpenSheet } from '../sheets';
 import { uid } from '../lib/storage';
 import {
   CATEGORY_LABELS, componentNutrients, fmtAmount, fmtNum, fmtNutrient, hasEstimates, llmPrompt, mealNutrients,
@@ -242,6 +242,7 @@ const valid = (d: MealDraft) => d.name.trim() !== '' && d.components.length > 0;
 export function AddMealSheet({ date, category, onClose }: { date: ISODate; category: MealCategory; onClose: () => void }) {
   const { data, update } = useStore();
   const open = useOpenSheet();
+  const goTab = useGoTab();
   const [cat, setCat] = useState<MealCategory>(category);
   const mine = data.presets.filter((p) => p.category === cat);
   const others = data.presets.filter((p) => p.category !== cat);
@@ -285,6 +286,9 @@ export function AddMealSheet({ date, category, onClose }: { date: ISODate; categ
           <ul className="list">{others.map(row)}</ul>
         </details>
       )}
+      <button type="button" className="btn-ghost btn-sm" style={{ paddingLeft: 0 }} onClick={() => { requestSettingsSection('saved-meals'); onClose(); goTab('settings'); }}>
+        ✏️ Manage saved meals
+      </button>
     </Sheet>
   );
 }
