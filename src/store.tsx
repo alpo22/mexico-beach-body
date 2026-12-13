@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { AppData } from './types';
 import { loadData, saveData } from './lib/storage';
-import { today } from './lib/dates';
+import { addDays, today } from './lib/dates';
+import { inDemo } from './lib/demo';
 
 interface Store {
   data: AppData;
@@ -9,7 +10,10 @@ interface Store {
   update: (recipe: (draft: AppData) => void) => void;
   replace: (data: AppData) => void;
   saveError: string | null;
+  /** The current date. In demo mode it can be moved with demoOffset. */
   now: string;
+  demoOffset: number;
+  setDemoOffset: (days: number) => void;
 }
 
 const StoreContext = createContext<Store | null>(null);
@@ -17,7 +21,10 @@ const StoreContext = createContext<Store | null>(null);
 export function StoreProvider({ children, initial }: { children: ReactNode; initial?: AppData }) {
   const [data, setData] = useState<AppData>(() => initial ?? loadData());
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [now, setNow] = useState(today());
+  const [realToday, setRealToday] = useState(today());
+  const [demoOffset, setDemoOffset] = useState(0);
+  const demo = inDemo();
+  const now = demo && demoOffset ? addDays(realToday, demoOffset) : realToday;
   const first = useRef(true);
 
   useEffect(() => {
@@ -31,7 +38,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
 
   // Keep "today" correct when the app stays open past midnight or is reopened.
   useEffect(() => {
-    const tick = () => setNow(today());
+    const tick = () => setRealToday(today());
     const id = window.setInterval(tick, 60_000);
     document.addEventListener('visibilitychange', tick);
     return () => {
@@ -50,7 +57,7 @@ export function StoreProvider({ children, initial }: { children: ReactNode; init
 
   const replace = useCallback((next: AppData) => setData(next), []);
 
-  return <StoreContext.Provider value={{ data, update, replace, saveError, now }}>{children}</StoreContext.Provider>;
+  return <StoreContext.Provider value={{ data, update, replace, saveError, now, demoOffset: demo ? demoOffset : 0, setDemoOffset }}>{children}</StoreContext.Provider>;
 }
 
 export function useStore(): Store {

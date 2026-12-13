@@ -50,6 +50,17 @@ describe('demo data', () => {
     await u.click(screen.getByRole('button', { name: 'Today' }));
     expect(screen.getByText('Demo data.')).toBeTruthy();
 
+    // Move the date forward to the next Monday: a Workout A day.
+    let steps = 0;
+    while (!screen.queryByRole('button', { name: /workout a: pending/i })) {
+      await u.click(screen.getByRole('button', { name: 'Next day' }));
+      if (++steps > 7) throw new Error('no Workout A day found');
+    }
+    expect(screen.getByText(new RegExp(`\\+${steps} days?`))).toBeTruthy();
+    expect(screen.getByText(/morning walk/i)).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Back to real today' }));
+    expect(screen.getByText('real today')).toBeTruthy();
+
     await u.click(screen.getByRole('button', { name: 'Exit demo' }));
     await u.click(screen.getByRole('button', { name: 'Exit demo and restore my data' }));
     const back = JSON.parse(localStorage.getItem(STORAGE_KEY)!);

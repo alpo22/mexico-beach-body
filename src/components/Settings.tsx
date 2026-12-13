@@ -35,7 +35,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 function ProfileCard() {
   const { data, update } = useStore();
   const p = data.profile;
-  const pos = programPosition(p.startDate, p.endDate);
+  const { now } = useStore();
+  const pos = programPosition(p.startDate, p.endDate, now);
   const ft = Math.floor(p.heightIn / 12);
   return (
     <Card title="Profile and program">
@@ -233,7 +234,7 @@ function DataCard() {
 }
 
 function DemoCard() {
-  const { data, replace } = useStore();
+  const { data, replace, setDemoOffset } = useStore();
   const demo = inDemo();
   const load = () => {
     if (!window.confirm('Show 2 weeks of demo data?\n\nYour own data is kept in a safe copy. Tap "Exit demo" to get it back. Do not log real data while the demo is on: it is lost when you exit.')) return;
@@ -252,13 +253,14 @@ function DemoCard() {
       if (saved) restored = normalize(JSON.parse(saved));
     } catch { /* unreadable copy: start fresh */ }
     localStorage.removeItem(DEMO_BACKUP_KEY);
+    setDemoOffset(0);
     replace(restored);
   };
   return (
     <Card title="Demo data">
       {demo ? (
         <>
-          <p className="small">The demo is on. Your own data is kept in a safe copy.</p>
+          <p className="small">The demo is on. Your own data is kept in a safe copy. Use the arrows at the top of the screen to change the date.</p>
           <button type="button" className="btn btn-block" onClick={exit}>Exit demo and restore my data</button>
         </>
       ) : (

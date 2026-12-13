@@ -11,6 +11,7 @@ import { MeasurementSheet } from './components/MeasurementSheet';
 import { WorkoutSession } from './components/WorkoutSession';
 import { AddMealSheet, EditMealSheet, CustomMealSheet, PresetSheet } from './components/MealSheets';
 import { Onboarding } from './components/Onboarding';
+import { DemoBar } from './components/DemoBar';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Today', icon: 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10' },
@@ -50,6 +51,7 @@ export function App() {
       <SheetContext.Provider value={setSheet}>
         <main className="app">
           {saveError && <div className="banner banner-bad" role="alert">Could not save your data: {saveError}. Export a backup now.</div>}
+          <DemoBar />
           {tab === 'dashboard' && <Dashboard />}
           {tab === 'schedule' && <Schedule />}
           {tab === 'nutrition' && <Nutrition />}

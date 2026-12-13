@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { activitiesFor, statusOf, walkKm } from '../lib/activities';
 import { dateRange, daysBetween, fmtShort, fmtWeekdayShort, WEEKDAY_NAMES } from '../lib/dates';
@@ -35,6 +35,7 @@ function Days() {
   const all = startDate <= endDate ? dateRange(startDate, endDate) : [];
   const initial = all.includes(now) ? now : now < startDate ? startDate : endDate;
   const [selected, setSelected] = useState<ISODate | null>(initial);
+  useEffect(() => setSelected(initial), [initial]);
 
   const weeks: ISODate[][] = [];
   for (const d of all) {

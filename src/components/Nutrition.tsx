@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { useOpenSheet } from '../sheets';
 import { addDays, dateRange, fmtLong, fmtShort, fmtWeekdayShort } from '../lib/dates';
@@ -34,6 +34,7 @@ function MealLog() {
   const { data, now } = useStore();
   const open = useOpenSheet();
   const [date, setDate] = useState<ISODate>(now);
+  useEffect(() => setDate(now), [now]); // follow a date change (midnight, or the demo arrows)
   const meals = dayMeals(data.meals, date);
 
   return (
