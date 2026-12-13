@@ -4,7 +4,7 @@ import { useOpenSheet } from '../sheets';
 import { addDays, dateRange, fmtLong, fmtShort, fmtWeekdayShort } from '../lib/dates';
 import {
   CATEGORY_LABELS, cellLevel, dayMeals, dayTotals, fmtAmount, fmtNum, hasEstimates, LEVEL_LABEL, mealNutrients,
-  MINIMUM_NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS, rateDay, rateMealEntry, type Light,
+  MINIMUM_NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS, rateDay, rateMealEntry,
 } from '../lib/nutrition';
 import type { ISODate, Nutrients } from '../types';
 import { MEAL_CATEGORIES, NUTRIENT_KEYS } from '../types';
@@ -88,7 +88,6 @@ function MealLog() {
   );
 }
 
-const GLYPH: Record<Light, string> = { green: '✓', yellow: '!', red: '▲', none: '' };
 const SHORT: Record<keyof Nutrients, string> = { calories: 'kcal', protein: 'Prot', carbs: 'Carb', fat: 'Fat', fibre: 'Fib', sugar: 'Sug', sodium: 'Na' };
 
 function History() {
@@ -113,9 +112,9 @@ function History() {
   return (
     <Card title="Every day at a glance">
       <div className="legend" style={{ marginBottom: 8 }}>
-        <span><LightDot level="green" /> ✓ On target</span>
-        <span><LightDot level="yellow" /> ! Slightly off</span>
-        <span><LightDot level="red" /> ▲ Well off</span>
+        <span><LightDot level="green" /> On target</span>
+        <span><LightDot level="yellow" /> Slightly off</span>
+        <span><LightDot level="red" /> Well off</span>
         <span><LightDot level="none" /> No meals</span>
       </div>
       <div className="table-wrap">
@@ -152,7 +151,7 @@ function History() {
                     const lv = cellLevel(k, t[k], s);
                     return (
                       <td key={k} className={`cell-${lv}`} title={`${NUTRIENT_LABELS[k]}: ${fmtNum(t[k])} ${NUTRIENT_UNITS[k]} (${LEVEL_LABEL[lv]})`}>
-                        {fmtNum(t[k])}<span className="glyph" aria-hidden="true">{GLYPH[lv]}</span>
+                        {fmtNum(t[k])}
                       </td>
                     );
                   })}

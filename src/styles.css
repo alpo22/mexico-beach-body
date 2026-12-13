@@ -222,7 +222,6 @@ table.data th:first-child, table.data td:first-child { text-align: left; positio
 .cell-yellow { background: var(--warn-bg); }
 .cell-red { background: var(--bad-bg); }
 .cell-none { color: var(--text-2); }
-.glyph { font-size: 0.65rem; margin-left: 2px; opacity: 0.8; }
 
 /* ---------- Workout ---------- */
 .exercise { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
