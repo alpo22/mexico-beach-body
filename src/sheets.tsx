@@ -17,3 +17,9 @@ export const useOpenSheet = () => useContext(SheetContext);
 export type Tab = 'dashboard' | 'schedule' | 'nutrition' | 'progress' | 'settings';
 export const TabContext = createContext<(t: Tab) => void>(() => {});
 export const useGoTab = () => useContext(TabContext);
+
+/** Lets another screen ask Settings to open (and scroll to) one folded section. */
+let pendingSection: string | null = null;
+export const requestSettingsSection = (id: string) => { pendingSection = id; };
+export const peekSettingsSection = () => pendingSection;
+export const clearSettingsSection = () => { pendingSection = null; };

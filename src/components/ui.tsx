@@ -191,3 +191,13 @@ export function useChartColors() {
     ? { series: '#338ced', target: '#9c9c9c', grid: '#2c2c2c', axis: '#9c9c9c', text: '#efefef', surface: '#191919', good: '#0aac23', warn: '#fbb315', bad: '#dc3c3d', pending: '#5a5a5a' }
     : { series: '#257de0', target: '#8a8a8a', grid: '#e8e8e8', axis: '#666666', text: '#191919', surface: '#ffffff', good: '#0aac23', warn: '#fbb315', bad: '#dc3c3d', pending: '#cfcfcf' };
 }
+
+/** A card that is closed until you tap its title. */
+export function Fold({ id, title, open = false, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="card fold" id={id} open={open}>
+      <summary><h2>{title}</h2></summary>
+      <div style={{ marginTop: 10 }}>{children}</div>
+    </details>
+  );
+}

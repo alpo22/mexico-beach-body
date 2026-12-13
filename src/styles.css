@@ -250,3 +250,5 @@ details[open] > summary::before { content: '▾'; }
 
 .ingredient { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
 .sr-label .num-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+details.fold > summary { color: var(--text); justify-content: space-between; flex-direction: row-reverse; min-height: 28px; }
+details.fold > summary::before { color: var(--text-2); }

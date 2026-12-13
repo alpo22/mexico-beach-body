@@ -248,13 +248,20 @@ describe('workouts', () => {
     expect(log.completed).toBe(true);
     expect(log.exercises[0].sets[0]).toEqual({ weight: 40, reps: 12, done: true });
     expect(screen.getByRole('button', { name: /workout a: completed/i })).toBeTruthy();
+
+    // The workout screen links to the exercise editor in Settings.
+    await u.click(screen.getByRole('button', { name: /workout a: completed/i }));
+    await u.click(screen.getByRole('button', { name: /edit exercises/i }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((document.getElementById('workouts') as HTMLDetailsElement).open).toBe(true);
+    expect((document.getElementById('weekly-plan') as HTMLDetailsElement).open).toBe(false);
   });
 
-  it('edits exercises in the schedule', async () => {
+  it('edits exercises in Settings', async () => {
     const u = userEvent.setup();
     renderApp(ready());
-    await u.click(screen.getByRole('button', { name: 'Schedule' }));
-    await u.click(screen.getByRole('tab', { name: 'Workouts' }));
+    await u.click(screen.getByRole('button', { name: 'Settings' }));
+    await u.click(screen.getByText('Workouts'));
     const name = screen.getAllByLabelText('Exercise name')[0];
     await u.clear(name);
     await u.type(name, 'Front squat');

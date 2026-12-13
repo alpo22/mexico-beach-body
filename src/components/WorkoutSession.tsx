@@ -5,6 +5,7 @@ import { fmtShort } from '../lib/dates';
 import { fmtSets, lastTime, newWorkoutLog, targetNumber } from '../lib/workouts';
 import type { ISODate, WorkoutLog } from '../types';
 import { NumberInput, Sheet } from './ui';
+import { requestSettingsSection, useGoTab } from '../sheets';
 
 let audio: AudioContext | null = null;
 /** Must run inside a tap, so iOS allows sound later. */
@@ -68,6 +69,7 @@ export function WorkoutSession({ date, workoutId, onClose }: { date: ISODate; wo
   const log = stored ?? draft;
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const stopRest = useCallback(() => setRestEnd(null), []);
+  const goTab = useGoTab();
 
   if (!tpl || !log) {
     return (
@@ -121,6 +123,9 @@ export function WorkoutSession({ date, workoutId, onClose }: { date: ISODate; wo
       }
     >
       {log.completed && <div className="banner banner-info">✓ Workout finished. You can still edit it.</div>}
+      <button type="button" className="btn-ghost btn-sm" style={{ paddingLeft: 0 }} onClick={() => { requestSettingsSection('workouts'); onClose(); goTab('settings'); }}>
+        ✏️ Edit exercises, sets and reps
+      </button>
       {log.exercises.map((ex, ei) => {
         const planned = tpl.exercises.find((e) => e.key === ex.key);
         const prev = lastTime(data.workoutLogs, ex.key, date, log.id);

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store';
 import { defaultData } from '../defaults';
 import { exportJSON, normalize, parseImport } from '../lib/storage';
@@ -8,10 +8,18 @@ import { CATEGORY_LABELS, NUTRIENT_LABELS, NUTRIENT_UNITS, MINIMUM_NUTRIENTS } f
 import { fmtHeight } from '../lib/measurements';
 import type { AppData, Thresholds } from '../types';
 import { MEAL_CATEGORIES, NUTRIENT_KEYS } from '../types';
-import { Card, NumberInput } from './ui';
+import { Card, Fold, NumberInput } from './ui';
+import { WeeklyPlan, WorkoutEditor } from './PlanEditors';
+import { clearSettingsSection, peekSettingsSection } from '../sheets';
 import { BodyFields } from './MeasurementSheet';
 
 export function Settings() {
+  // Another screen (for example the workout screen) can ask for one section to be open.
+  const [target] = useState(peekSettingsSection);
+  useEffect(() => {
+    clearSettingsSection();
+    if (target) document.getElementById(target)?.scrollIntoView?.({ block: 'start' });
+  }, [target]);
   return (
     <div className="page">
       <h1 className="page-title">Settings</h1>
@@ -19,6 +27,12 @@ export function Settings() {
       <ProfileCard />
       <StartCard />
       <DailyCard />
+      <Fold id="workouts" title="Workouts" open={target === 'workouts'}>
+        <WorkoutEditor />
+      </Fold>
+      <Fold id="weekly-plan" title="Weekly plan" open={target === 'weekly-plan'}>
+        <WeeklyPlan />
+      </Fold>
       <MealTargetsCard />
       <ThresholdsCard />
       <DataCard />
@@ -120,7 +134,7 @@ function MealTargetsCard() {
     { k: 'sodium', label: 'Na ≤ mg' },
   ] as const;
   return (
-    <Card title="Meal targets">
+    <Fold id="meal-targets" title="Meal targets">
       <p className="small muted">Each meal is rated against its own row. Calories, fat and sodium (Na) are upper limits. Protein is a minimum.</p>
       {MEAL_CATEGORIES.map((c) => (
         <div key={c} style={{ marginTop: 10 }}>
@@ -132,7 +146,7 @@ function MealTargetsCard() {
           </div>
         </div>
       ))}
-    </Card>
+    </Fold>
   );
 }
 
@@ -147,7 +161,7 @@ function ThresholdsCard() {
     { k: 'dailyHighPct', label: 'Day "too high" above', help: 'Daily red above this % of a daily limit.' },
   ];
   return (
-    <Card title="Traffic-light thresholds">
+    <Fold id="thresholds" title="Traffic-light thresholds">
       <div className="stack">
         {rows.map((r) => (
           <div key={r.k}>
@@ -161,7 +175,7 @@ function ThresholdsCard() {
           d.settings.mealTargets = def.mealTargets;
         })}>Restore default meal targets and thresholds</button>
       </div>
-    </Card>
+    </Fold>
   );
 }
 
