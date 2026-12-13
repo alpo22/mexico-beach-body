@@ -141,6 +141,15 @@ function dayTemplate(v: unknown, def: DayTemplate): DayTemplate {
   };
 }
 
+/** Version 1 had weigh-ins on Mon, Wed and Fri. Version 2 has them on Monday only. */
+function migrateSchedule(schedule: Record<number, DayTemplate>, version: unknown): Record<number, DayTemplate> {
+  if (typeof version === 'number' && version < 2) {
+    schedule[3].measure = false;
+    schedule[5].measure = false;
+  }
+  return schedule;
+}
+
 const keep = <T,>(list: (T | null)[]): T[] => list.filter((x): x is T => x !== null);
 
 /**
@@ -169,13 +178,8 @@ export function normalize(raw: unknown): AppData {
     version: DATA_VERSION,
     onboarded: o.onboarded === true,
     profile: {
-      sex: str(p.sex, d.profile.sex),
-      age: num(p.age, d.profile.age),
-      heightIn: num(p.heightIn, d.profile.heightIn),
-      goal: str(p.goal, d.profile.goal),
       targetWeight: num(p.targetWeight, d.profile.targetWeight),
       targetWaist: optNum(p.targetWaist) ?? null,
-      dumbbells: str(p.dumbbells, d.profile.dumbbells),
       startDate: isISO(p.startDate) ? p.startDate : d.profile.startDate,
       endDate: isISO(p.endDate) ? p.endDate : d.profile.endDate,
       start: bodyValues(p.start),
@@ -199,7 +203,7 @@ export function normalize(raw: unknown): AppData {
         dailyHighPct: num(th.dailyHighPct, d.settings.thresholds.dailyHighPct),
       },
     },
-    schedule: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((i) => [i, dayTemplate(sched[i], d.schedule[i])])),
+    schedule: migrateSchedule(Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((i) => [i, dayTemplate(sched[i], d.schedule[i])])), o.version),
     workouts: Array.isArray(o.workouts) ? keep(o.workouts.map(workoutTemplate)) : d.workouts,
     presets: Array.isArray(o.presets) ? keep(o.presets.map(preset)) : d.presets,
     meals: keep(arr(o.meals).map(meal)),

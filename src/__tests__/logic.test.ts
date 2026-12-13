@@ -267,6 +267,26 @@ describe('workouts', () => {
 });
 
 describe('storage, export and import', () => {
+  it('schedules the weigh-in on Mondays only', () => {
+    const d = defaultData();
+    expect([0, 1, 2, 3, 4, 5, 6].filter((i) => d.schedule[i].measure)).toEqual([1]);
+  });
+
+  it('moves version 1 data to Monday-only weigh-ins and drops the old profile fields', () => {
+    const old = defaultData() as unknown as Record<string, any>;
+    old.version = 1;
+    for (const i of [1, 3, 5]) old.schedule[i].measure = true;
+    old.profile.sex = 'Male';
+    old.profile.dumbbells = '5–50 lb';
+    const d = normalize(JSON.parse(JSON.stringify(old)));
+    expect([0, 1, 2, 3, 4, 5, 6].filter((i) => d.schedule[i].measure)).toEqual([1]);
+    expect('sex' in d.profile || 'dumbbells' in d.profile).toBe(false);
+    // Version 2 data keeps the user's own choice.
+    const mine = defaultData();
+    mine.schedule[3].measure = true;
+    expect(normalize(JSON.parse(JSON.stringify(mine))).schedule[3].measure).toBe(true);
+  });
+
   it('round-trips through export and import', () => {
     const d = defaultData();
     d.onboarded = true;

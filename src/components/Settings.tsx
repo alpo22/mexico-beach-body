@@ -5,7 +5,6 @@ import { exportJSON, normalize, parseImport } from '../lib/storage';
 import { DEMO_BACKUP_KEY, demoData, inDemo } from '../lib/demo';
 import { programPosition } from '../lib/dates';
 import { CATEGORY_LABELS, NUTRIENT_LABELS, NUTRIENT_UNITS, MINIMUM_NUTRIENTS } from '../lib/nutrition';
-import { fmtHeight } from '../lib/measurements';
 import type { AppData, Thresholds } from '../types';
 import { MEAL_CATEGORIES, NUTRIENT_KEYS } from '../types';
 import { Card, Fold, NumberInput } from './ui';
@@ -55,31 +54,13 @@ function ProfileCard() {
   const p = data.profile;
   const { now } = useStore();
   const pos = programPosition(p.startDate, p.endDate, now);
-  const ft = Math.floor(p.heightIn / 12);
   return (
     <Card title="Profile and program">
       <div className="stack">
         <div className="grid-2">
-          <Field label="Sex">
-            <input type="text" value={p.sex} onChange={(e) => update((d) => { d.profile.sex = e.target.value; })} />
-          </Field>
-          <NumberInput label="Age" value={p.age} step={1} onChange={(v) => update((d) => { d.profile.age = v ?? 0; })} />
-        </div>
-        <div className="grid-2">
-          <NumberInput label="Height (feet)" value={ft} step={1} onChange={(v) => update((d) => { d.profile.heightIn = (v ?? 0) * 12 + (d.profile.heightIn - Math.floor(d.profile.heightIn / 12) * 12); })} />
-          <NumberInput label="+ inches" value={Math.round((p.heightIn - ft * 12) * 10) / 10} step={0.5} onChange={(v) => update((d) => { d.profile.heightIn = Math.floor(d.profile.heightIn / 12) * 12 + (v ?? 0); })} />
-        </div>
-        <p className="small muted">Height: {fmtHeight(p.heightIn)}</p>
-        <Field label="Goal">
-          <textarea value={p.goal} onChange={(e) => update((d) => { d.profile.goal = e.target.value; })} />
-        </Field>
-        <div className="grid-2">
           <NumberInput label="Target weight" suffix="lb" value={p.targetWeight} onChange={(v) => update((d) => { d.profile.targetWeight = v ?? 0; })} />
           <NumberInput label="Target waist (optional)" suffix="in" value={p.targetWaist} onChange={(v) => update((d) => { d.profile.targetWaist = v && v > 0 ? v : null; })} />
         </div>
-        <Field label="Available dumbbells">
-          <input type="text" value={p.dumbbells} onChange={(e) => update((d) => { d.profile.dumbbells = e.target.value; })} />
-        </Field>
         <div className="grid-2">
           <Field label="Program start">
             <input type="date" value={p.startDate} onChange={(e) => e.target.value && update((d) => { d.profile.startDate = e.target.value; })} />

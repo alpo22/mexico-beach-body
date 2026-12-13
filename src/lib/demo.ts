@@ -110,13 +110,13 @@ export function demoData(): AppData {
     }
     if (!isToday && r() < 0.15) d.walks.push({ id: uid(), date, km: Math.round((1 + r() * 1.5) * 10) / 10 });
 
-    // ----- Weigh-ins (Mon, Wed, Fri) -----
+    // ----- Weigh-ins (Mondays) -----
     const wd = weekday(date);
-    if (wd === 1 || wd === 3 || wd === 5) {
+    if (wd === 1) {
       const weight = Math.round((186 - i * 0.24 + (r() - 0.5) * 0.9) * 10) / 10;
       const waist = Math.round((38.5 - i * 0.05 + (r() - 0.5) * 0.15) * 4) / 4;
       const values: AppData['measurements'][number]['values'] = { weight, waist };
-      if (i >= 6 && i <= 8 && !d.measurements.some((m) => m.values.chest)) {
+      if (i >= 6 && !d.measurements.some((m) => m.values.chest)) {
         Object.assign(values, { chest: 41.75, hips: 39.5, neck: 15.75, armL: 14.25, armR: 14.5, thighL: 22.75, thighR: 23 });
       }
       d.measurements.push({ id: uid(), date, values });

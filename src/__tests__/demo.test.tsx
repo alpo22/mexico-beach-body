@@ -29,7 +29,7 @@ describe('demo data', () => {
     expect(programPosition(d.profile.startDate, d.profile.endDate, now).week).toBe(2);
     expect(d.meals.some((m) => m.date === now)).toBe(true);
     expect(d.meals.every((m) => m.date <= now)).toBe(true);
-    expect(d.measurements.length).toBeGreaterThanOrEqual(5);
+    expect(d.measurements.length).toBe(2); // Mondays only
     expect(d.workoutLogs.length).toBeGreaterThanOrEqual(4);
     const st = programStats(d, now);
     expect(st.overall.completed).toBeGreaterThan(20);

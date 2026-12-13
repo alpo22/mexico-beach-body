@@ -37,9 +37,3 @@ export function startValue(data: AppData, f: BodyField): number | null {
 
 export const KG_PER_LB = 0.45359237;
 export const CM_PER_IN = 2.54;
-
-export function fmtHeight(inches: number): string {
-  const ft = Math.floor(inches / 12);
-  const rest = Math.round((inches - ft * 12) * 10) / 10;
-  return `${ft}′${rest}″`;
-}

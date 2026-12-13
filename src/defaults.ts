@@ -1,6 +1,6 @@
 import type { AppData, DayTemplate, FoodComponent, MealPreset, Nutrients, WorkoutTemplate } from './types';
 
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
 const n = (calories: number, protein: number, carbs: number, fat: number, fibre: number, sugar: number, sodium: number): Nutrients => ({
   calories, protein, carbs, fat, fibre, sugar, sodium,
@@ -136,10 +136,10 @@ export function defaultWorkouts(): WorkoutTemplate[] {
 
 export function defaultSchedule(): Record<number, DayTemplate> {
   const rest: DayTemplate = { walks: ['Walk'], workoutId: null, measure: false };
-  const strength = (id: string): DayTemplate => ({ walks: ['Morning walk', 'Evening walk'], workoutId: id, measure: true });
+  const strength = (id: string, measure = false): DayTemplate => ({ walks: ['Morning walk', 'Evening walk'], workoutId: id, measure });
   return {
     0: { ...rest, walks: [...rest.walks] },
-    1: strength('A'),
+    1: strength('A', true), // weigh-in and waist on Mondays only
     2: { ...rest, walks: [...rest.walks] },
     3: strength('B'),
     4: { ...rest, walks: [...rest.walks] },
@@ -153,13 +153,8 @@ export function defaultData(): AppData {
     version: DATA_VERSION,
     onboarded: false,
     profile: {
-      sex: 'Male',
-      age: 45,
-      heightIn: 69.5,
-      goal: 'Look leaner and more defined, particularly around my waist and midsection, while preserving muscle.',
       targetWeight: 165,
       targetWaist: null,
-      dumbbells: '5–50 lb',
       startDate: '2026-12-14',
       endDate: '2027-01-25',
       start: {},

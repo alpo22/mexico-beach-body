@@ -132,13 +132,8 @@ export interface Thresholds {
 }
 
 export interface Profile {
-  sex: string;
-  age: number;
-  heightIn: number;
-  goal: string;
   targetWeight: number;
   targetWaist: number | null;
-  dumbbells: string;
   startDate: ISODate;
   endDate: ISODate;
   start: BodyValues;
