@@ -4,7 +4,7 @@ import { defaultData } from '../defaults';
 import { exportJSON, normalize, parseImport } from '../lib/storage';
 import { DEMO_BACKUP_KEY, demoData, inDemo } from '../lib/demo';
 import { programPosition } from '../lib/dates';
-import { CATEGORY_LABELS, NUTRIENT_LABELS, NUTRIENT_UNITS, MINIMUM_NUTRIENTS } from '../lib/nutrition';
+import { CATEGORY_LABELS, NUTRIENT_LABELS, NUTRIENT_UNITS, MINIMUM_NUTRIENTS, fmtNum, mealTarget } from '../lib/nutrition';
 import type { AppData, Thresholds } from '../types';
 import { MEAL_CATEGORIES, NUTRIENT_KEYS } from '../types';
 import { Card, Fold, NumberInput } from './ui';
@@ -113,24 +113,41 @@ function DailyCard() {
 function MealTargetsCard() {
   const { data, update } = useStore();
   const cols = [
-    { k: 'calories', label: 'kcal ≤' },
-    { k: 'protein', label: 'Prot ≥ g' },
-    { k: 'fat', label: 'Fat ≤ g' },
-    { k: 'sodium', label: 'Na ≤ mg' },
+    { k: 'calories', label: 'Calories %' },
+    { k: 'protein', label: 'Protein %' },
+    { k: 'fat', label: 'Fat %' },
+    { k: 'sodium', label: 'Sodium %' },
   ] as const;
+  const shares = data.settings.mealShares;
+  const totals = cols.map(({ k, label }) => ({ label, total: MEAL_CATEGORIES.reduce((a, c) => a + shares[c][k], 0) }));
+  const wrong = totals.filter((t) => Math.round(t.total * 10) !== 1000);
   return (
     <Fold id="meal-targets" title="Meal targets">
-      <p className="small muted">Each meal is rated against its own row. Calories, fat and sodium (Na) are upper limits. Protein is a minimum.</p>
-      {MEAL_CATEGORIES.map((c) => (
-        <div key={c} style={{ marginTop: 10 }}>
-          <h3>{CATEGORY_LABELS[c]}</h3>
-          <div className="grid-4">
-            {cols.map(({ k, label }) => (
-              <NumberInput key={k} label={label} value={data.settings.mealTargets[c][k]} onChange={(v) => update((d) => { d.settings.mealTargets[c][k] = v ?? 0; })} />
-            ))}
+      <p className="small muted">
+        Each meal gets a percent of the daily targets. Each column must add up to 100%. Calories, fat and sodium are upper limits. Protein is a minimum.
+        If you change a daily target, the meal targets change with it.
+      </p>
+      {MEAL_CATEGORIES.map((c) => {
+        const t = mealTarget(data.settings, c);
+        return (
+          <div key={c} style={{ marginTop: 10 }}>
+            <h3>{CATEGORY_LABELS[c]}</h3>
+            <div className="grid-4">
+              {cols.map(({ k, label }) => (
+                <NumberInput key={k} label={label} step={1} value={shares[c][k]} onChange={(v) => update((d) => { d.settings.mealShares[c][k] = v ?? 0; })} />
+              ))}
+            </div>
+            <div className="tiny muted" style={{ marginTop: 4 }}>
+              = {fmtNum(t.calories)} kcal · {fmtNum(t.protein)} g protein · {fmtNum(t.fat)} g fat · {fmtNum(t.sodium)} mg sodium
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
+      <p className={`small ${wrong.length ? 'delta-bad' : 'muted'}`} style={{ marginTop: 12 }} role="status">
+        {wrong.length
+          ? `Does not add up to 100%: ${wrong.map((w) => `${w.label.replace(' %', '')} ${fmtNum(w.total, 1)}%`).join(', ')}.`
+          : 'All columns add up to 100%.'}
+      </p>
     </Fold>
   );
 }
@@ -157,7 +174,7 @@ function ThresholdsCard() {
         <button type="button" className="btn-soft btn-sm" onClick={() => update((d) => {
           const def = defaultData().settings;
           d.settings.thresholds = def.thresholds;
-          d.settings.mealTargets = def.mealTargets;
+          d.settings.mealShares = def.mealShares;
         })}>Restore default meal targets and thresholds</button>
       </div>
     </Fold>

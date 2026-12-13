@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultData } from '../defaults';
 import {
-  cellLevel, dayPace, dayTotals, mealNutrients, parseNutritionText, rateDay, rateMeal, rateMealEntry,
+  cellLevel, dayPace, dayTotals, mealNutrients, mealTarget, parseNutritionText, rateDay, rateMeal, rateMealEntry,
 } from '../lib/nutrition';
 import { activitiesFor, programStats, statusOf, walkKm } from '../lib/activities';
 import { addDays, daysBetween, programPosition } from '../lib/dates';
@@ -71,42 +71,61 @@ describe('meal traffic lights', () => {
     expect(r.reasons.map((x) => x.text)).toContain('High sodium');
     expect(r.reasons.find((x) => x.issue === 'sodium')).toBeTruthy();
   });
-  it('rates the Greek yogurt bowl green', () => {
-    const r = rateMealEntry(entry(d, 'p-yogurt'), s);
+  it('rates a meal inside its share green', () => {
+    // 300 kcal, 35 g protein, 8 g fat, 200 mg sodium is inside breakfast's share (390 kcal, 32 g, 12.6 g, 255 mg).
+    const r = rateMeal({ calories: 300, protein: 35, carbs: 0, fat: 8, fibre: 0, sugar: 0, sodium: 200 }, mealTarget(s, 'breakfast'), s.thresholds);
     expect(r).toEqual({ level: 'green', reasons: [{ level: 'green', issue: 'ok', text: 'Within targets' }] });
   });
   it('gets better when the almond serving goes down', () => {
     const big = entry(d, 'p-apple');
-    expect(rateMealEntry(big, s).level).toBe('yellow');
+    expect(rateMealEntry(big, s).level).toBe('red');
+    const full = rateMealEntry(big, s).reasons.length;
     big.components[1].amount = 0.25;
-    expect(rateMealEntry(big, s).level).toBe('green');
+    expect(mealNutrients(big).calories).toBeLessThan(mealNutrients(entry(d, 'p-apple')).calories);
+    big.components[1].amount = 0;
+    const apple = rateMealEntry(big, s);
+    expect(apple.level).toBe('yellow'); // the apple alone: only low protein is left
+    expect(apple.reasons.length).toBeLessThan(full);
+  });
+  it('calculates meal targets from the daily targets and the shares', () => {
+    expect(mealTarget(s, 'dinner')).toEqual({ calories: 1950 * 0.23, protein: 160 * 0.3, fat: 63 * 0.24, sodium: 1500 * 0.22 });
+    for (const k of ['calories', 'protein', 'fat', 'sodium'] as const) {
+      expect(Object.values(s.mealShares).reduce((a, x) => a + x[k], 0)).toBe(100);
+    }
+    // A bowl of cereal fits the evening snack, except sodium, which is just above its limit.
+    const cereal = rateMealEntry(entry(d, 'p-cheerios'), s);
+    expect(cereal.level).toBe('yellow');
+  });
+  it('shows the amounts with each reason', () => {
+    const r = rateMeal({ calories: 100, protein: 18, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 0 }, mealTarget(s, 'lunch'), s.thresholds);
+    expect(r.reasons[0]).toMatchObject({ text: 'Low protein', detail: '18 of 40 g' });
   });
   it('shows every issue, not only the worst', () => {
-    const r = rateMeal({ calories: 900, protein: 5, carbs: 0, fat: 40, fibre: 0, sugar: 0, sodium: 300 }, s.mealTargets.lunch, s.thresholds);
+    const r = rateMeal({ calories: 900, protein: 5, carbs: 0, fat: 40, fibre: 0, sugar: 0, sodium: 300 }, mealTarget(s, 'lunch'), s.thresholds);
     const texts = r.reasons.map((x) => x.text);
     expect(r.level).toBe('red');
     expect(texts).toEqual(expect.arrayContaining(['High calories', 'High fat', 'Low protein']));
     expect(texts).not.toContain('High sodium');
   });
   it('marks approaching and slightly-over limits yellow', () => {
-    const t = s.mealTargets.lunch; // sodium 700
-    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 650 }, t, s.thresholds).reasons[0].text).toBe('Sodium approaching limit');
-    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 760 }, t, s.thresholds).reasons[0].text).toBe('Sodium above limit');
-    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 900 }, t, s.thresholds).reasons[0].text).toBe('High sodium');
+    const t = mealTarget(s, 'lunch'); // sodium 345 mg (23% of 1,500)
+    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 320 }, t, s.thresholds).reasons[0].text).toBe('Sodium approaching limit');
+    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 380 }, t, s.thresholds).reasons[0].text).toBe('Sodium above limit');
+    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 450 }, t, s.thresholds).reasons[0].text).toBe('High sodium');
   });
   it('uses meal-specific targets: same food, different meal, different rating', () => {
-    const food = { calories: 550, protein: 40, carbs: 0, fat: 15, fibre: 0, sugar: 0, sodium: 400 };
-    expect(rateMeal(food, s.mealTargets.dinner, s.thresholds).level).toBe('green');
-    expect(rateMeal(food, s.mealTargets.eveningSnack, s.thresholds).level).toBe('red');
+    const food = { calories: 380, protein: 45, carbs: 0, fat: 12, fibre: 0, sugar: 0, sodium: 280 };
+    expect(rateMeal(food, mealTarget(s, 'dinner'), s.thresholds).level).toBe('green');
+    expect(rateMeal(food, mealTarget(s, 'eveningSnack'), s.thresholds).level).toBe('red');
   });
   it('always rates a treat red', () => {
-    const r = rateMeal({ calories: 100, protein: 10, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 10 }, s.mealTargets.eveningSnack, s.thresholds, true);
+    const r = rateMeal({ calories: 100, protein: 10, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 10 }, mealTarget(s, 'eveningSnack'), s.thresholds, true);
     expect(r.level).toBe('red');
     expect(r.reasons[0].text).toBe('Treat');
   });
   it('follows edited thresholds immediately', () => {
-    const t2 = { ...s.thresholds, highPct: 200 };
-    expect(rateMealEntry(entry(d, 'p-turkey'), { ...s, thresholds: t2 }).reasons[0].text).toBe('Sodium above limit');
+    const t2 = { ...s.thresholds, highPct: 400 }; // the sandwich has 349% of the lunch sodium limit
+    expect(rateMealEntry(entry(d, 'p-turkey'), { ...s, thresholds: t2 }).reasons.find((r) => r.issue === 'sodium')!.text).toBe('Sodium above limit');
   });
 });
 
@@ -153,11 +172,11 @@ describe('on track for today (pace)', () => {
     components: [{ id: 'c', name: 'x', baseAmount: 1, amount: 1, unit: 'serving', estimated: true, nutrients: { calories: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, sugar: 0, sodium: 0, ...n } }],
   });
   it('expects a share of the day after each logged meal', () => {
-    // Breakfast is 550 of 2720 meal-target calories.
+    // Breakfast has 20% of the day's calories.
     const p = dayPace([custom('breakfast', { calories: 400, protein: 30 })], '2026-12-14', s);
     expect(p.logged).toEqual(['breakfast']);
-    expect(p.items.calories.expected).toBeCloseTo(1950 * (550 / 2720), 5);
-    expect(p.items.calories.projected).toBeCloseTo(400 + 1950 * (1 - 550 / 2720), 5);
+    expect(p.items.calories.expected).toBeCloseTo(1950 * 0.2, 5);
+    expect(p.items.calories.projected).toBeCloseTo(400 + 1950 * 0.8, 5);
     expect(p.items.calories.text).toBe('On track');
     expect(p.items.calories.left).toBe('1,550 kcal left');
   });
@@ -267,6 +286,35 @@ describe('workouts', () => {
 });
 
 describe('storage, export and import', () => {
+  it('moves old absolute meal targets to shares', () => {
+    const OLD = {
+      breakfast: { calories: 550, protein: 25, fat: 22, sodium: 500 },
+      morningSnack: { calories: 320, protein: 15, fat: 12, sodium: 350 },
+      lunch: { calories: 550, protein: 30, fat: 20, sodium: 700 },
+      afternoonSnack: { calories: 350, protein: 10, fat: 22, sodium: 250 },
+      dinner: { calories: 650, protein: 40, fat: 22, sodium: 700 },
+      eveningSnack: { calories: 300, protein: 8, fat: 10, sodium: 350 },
+    };
+    const v2 = (targets: typeof OLD) => {
+      const o = JSON.parse(JSON.stringify(defaultData()));
+      o.version = 2;
+      delete o.settings.mealShares;
+      o.settings.mealTargets = targets;
+      return normalize(o);
+    };
+    // Unchanged old defaults get the new default shares.
+    expect(v2(OLD).settings.mealShares).toEqual(defaultData().settings.mealShares);
+    // Edited protein targets keep their proportions, in whole percents that add up to 100.
+    const edited = JSON.parse(JSON.stringify(OLD));
+    for (const c of Object.keys(edited)) edited[c].protein = 20;
+    edited.dinner.protein = 40; // 40 of 140 g = 28.6%
+    const sh = v2(edited).settings.mealShares;
+    expect(sh.dinner.protein).toBe(29);
+    expect(Object.values(sh).reduce((a, x) => a + x.protein, 0)).toBe(100);
+    expect(sh.dinner.calories).toBe(defaultData().settings.mealShares.dinner.calories);
+    expect('mealTargets' in v2(OLD).settings).toBe(false);
+  });
+
   it('schedules the weigh-in on Mondays only', () => {
     const d = defaultData();
     expect([0, 1, 2, 3, 4, 5, 6].filter((i) => d.schedule[i].measure)).toEqual([1]);

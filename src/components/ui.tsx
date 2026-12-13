@@ -34,6 +34,7 @@ export function RatingBadge({ rating, compact = false }: { rating: Rating; compa
           <span key={i} className={`reason reason-${r.level}`}>
             {r.issue !== 'ok' && r.issue !== 'empty' && <span aria-hidden="true">{ISSUE_ICONS[r.issue]} </span>}
             {r.text}
+            {!compact && r.detail && <span className="reason-detail"> · {r.detail}</span>}
           </span>
         ))}
         {more > 0 && <span className="reason">+{more}</span>}

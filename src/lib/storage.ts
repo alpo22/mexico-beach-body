@@ -150,6 +150,54 @@ function migrateSchedule(schedule: Record<number, DayTemplate>, version: unknown
   return schedule;
 }
 
+type ShareKey = 'calories' | 'protein' | 'fat' | 'sodium';
+const SHARE_KEYS: ShareKey[] = ['calories', 'protein', 'fat', 'sodium'];
+type Shares = AppData['settings']['mealShares'];
+
+/** The absolute meal targets that versions 1 and 2 had as defaults. */
+const OLD_DEFAULT_MEAL_TARGETS: Record<string, Record<ShareKey, number>> = {
+  breakfast: { calories: 550, protein: 25, fat: 22, sodium: 500 },
+  morningSnack: { calories: 320, protein: 15, fat: 12, sodium: 350 },
+  lunch: { calories: 550, protein: 30, fat: 20, sodium: 700 },
+  afternoonSnack: { calories: 350, protein: 10, fat: 22, sodium: 250 },
+  dinner: { calories: 650, protein: 40, fat: 22, sodium: 700 },
+  eveningSnack: { calories: 300, protein: 8, fat: 10, sodium: 350 },
+};
+
+/**
+ * Before version 3, meals had absolute targets (mealTargets). Now they have shares of the daily target (mealShares).
+ * Unchanged old defaults become the new default shares. Edited targets become shares in the same proportions.
+ */
+function mealShares(s: Obj, def: Shares): Shares {
+  if (isObj(s.mealShares)) {
+    const ms = s.mealShares;
+    return Object.fromEntries(MEAL_CATEGORIES.map((c) => {
+      const t = isObj(ms[c]) ? (ms[c] as Obj) : {};
+      return [c, Object.fromEntries(SHARE_KEYS.map((k) => [k, Math.max(0, num(t[k], def[c][k]))]))];
+    })) as unknown as Shares;
+  }
+  const mt = isObj(s.mealTargets) ? s.mealTargets : null;
+  if (!mt) return def;
+  const old = (c: string, k: ShareKey) => {
+    const t = isObj(mt[c]) ? (mt[c] as Obj) : {};
+    return Math.max(0, num(t[k], OLD_DEFAULT_MEAL_TARGETS[c][k]));
+  };
+  const out = Object.fromEntries(MEAL_CATEGORIES.map((c) => [c, { ...def[c] }])) as Shares;
+  for (const k of SHARE_KEYS) {
+    const edited = MEAL_CATEGORIES.some((c) => old(c, k) !== OLD_DEFAULT_MEAL_TARGETS[c][k]);
+    const total = MEAL_CATEGORIES.reduce((a, c) => a + old(c, k), 0);
+    if (!edited || total <= 0) continue;
+    // Whole percents that add up to exactly 100 (largest remainder).
+    const exact = MEAL_CATEGORIES.map((c) => (old(c, k) / total) * 100);
+    const whole = exact.map(Math.floor);
+    const order = exact.map((v, i) => [v - whole[i], i]).sort((a, b) => b[0] - a[0]);
+    const missing = 100 - whole.reduce((a, b) => a + b, 0);
+    for (let j = 0; j < missing; j++) whole[order[j][1]]++;
+    MEAL_CATEGORIES.forEach((c, i) => { out[c][k] = whole[i]; });
+  }
+  return out;
+}
+
 const keep = <T,>(list: (T | null)[]): T[] => list.filter((x): x is T => x !== null);
 
 /**
@@ -161,7 +209,6 @@ export function normalize(raw: unknown): AppData {
   const o = isObj(raw) ? raw : {};
   const p = isObj(o.profile) ? o.profile : {};
   const s = isObj(o.settings) ? o.settings : {};
-  const mt = isObj(s.mealTargets) ? s.mealTargets : {};
   const th = isObj(s.thresholds) ? s.thresholds : {};
   const sched = isObj(o.schedule) ? o.schedule : {};
   const overrides: AppData['statusOverrides'] = {};
@@ -188,13 +235,7 @@ export function normalize(raw: unknown): AppData {
       daily: nutrients(s.daily, d.settings.daily),
       walkKm: num(s.walkKm, d.settings.walkKm),
       restSeconds: Math.max(5, num(s.restSeconds, d.settings.restSeconds)),
-      mealTargets: Object.fromEntries(
-        MEAL_CATEGORIES.map((c) => {
-          const t = isObj(mt[c]) ? (mt[c] as Obj) : {};
-          const def = d.settings.mealTargets[c];
-          return [c, { calories: num(t.calories, def.calories), protein: num(t.protein, def.protein), fat: num(t.fat, def.fat), sodium: num(t.sodium, def.sodium) }];
-        }),
-      ) as AppData['settings']['mealTargets'],
+      mealShares: mealShares(s, d.settings.mealShares),
       thresholds: {
         approachPct: num(th.approachPct, d.settings.thresholds.approachPct),
         highPct: num(th.highPct, d.settings.thresholds.highPct),

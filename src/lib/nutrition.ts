@@ -90,6 +90,7 @@ export interface Reason {
   level: Light;
   issue: Issue;
   text: string;
+  detail?: string; // amounts, for example '18 of 40 g'
 }
 
 export interface Rating {
@@ -124,13 +125,14 @@ export function rateMeal(totals: Nutrients, target: MealTarget, t: Thresholds, t
     if (!(limit > 0)) continue;
     const pct = (totals[k] / limit) * 100;
     const name = LIMIT_NAMES[k];
-    if (pct > t.highPct) reasons.push({ level: 'red', issue: k, text: `High ${name}` });
-    else if (pct > 100) reasons.push({ level: 'yellow', issue: k, text: `${cap(name)} above limit` });
-    else if (pct >= t.approachPct) reasons.push({ level: 'yellow', issue: k, text: `${cap(name)} approaching limit` });
+    const detail = `${fmtNum(totals[k], 0)} of ${fmtNum(limit, 0)} ${NUTRIENT_UNITS[k]}`;
+    if (pct > t.highPct) reasons.push({ level: 'red', issue: k, text: `High ${name}`, detail });
+    else if (pct > 100) reasons.push({ level: 'yellow', issue: k, text: `${cap(name)} above limit`, detail });
+    else if (pct >= t.approachPct) reasons.push({ level: 'yellow', issue: k, text: `${cap(name)} approaching limit`, detail });
   }
 
   if (target.protein > 0 && totals.protein < (target.protein * t.lowProteinPct) / 100) {
-    reasons.push({ level: 'yellow', issue: 'protein', text: 'Low protein' });
+    reasons.push({ level: 'yellow', issue: 'protein', text: 'Low protein', detail: `${fmtNum(totals.protein, 0)} of ${fmtNum(target.protein, 0)} g` });
   }
 
   if (reasons.length === 0) return { level: 'green', reasons: [{ level: 'green', issue: 'ok', text: 'Within targets' }] };
@@ -139,8 +141,19 @@ export function rateMeal(totals: Nutrients, target: MealTarget, t: Thresholds, t
   return { level: worst(reasons), reasons };
 }
 
+/** A meal's absolute targets: its share of each daily target. */
+export function mealTarget(s: Settings, c: MealCategory): MealTarget {
+  const sh = s.mealShares[c];
+  return {
+    calories: (s.daily.calories * sh.calories) / 100,
+    protein: (s.daily.protein * sh.protein) / 100,
+    fat: (s.daily.fat * sh.fat) / 100,
+    sodium: (s.daily.sodium * sh.sodium) / 100,
+  };
+}
+
 export function rateMealEntry(m: MealEntry | { category: MealCategory; components: FoodComponent[]; servings?: number; treat: boolean }, s: Settings): Rating {
-  return rateMeal(mealNutrients(m), s.mealTargets[m.category], s.thresholds, m.treat);
+  return rateMeal(mealNutrients(m), mealTarget(s, m.category), s.thresholds, m.treat);
 }
 
 /** Rate a whole day's totals against the daily targets. */
@@ -238,12 +251,12 @@ export function parseNutritionText(text: string): Partial<Nutrients> {
 const PACE_KEY = (k: keyof Nutrients): 'calories' | 'protein' | 'fat' | 'sodium' =>
   k === 'protein' || k === 'fat' || k === 'sodium' ? k : 'calories';
 
-/** Each meal's share of the day for one nutrient, from the meal targets. Shares add up to 1. */
+/** Each meal's share of the day for one nutrient, from the meal shares. Shares add up to 1. */
 export function mealShares(s: Settings, k: keyof Nutrients): Record<MealCategory, number> {
   const key = PACE_KEY(k);
-  const cats = Object.keys(s.mealTargets) as MealCategory[];
-  const sum = cats.reduce((acc, c) => acc + Math.max(0, s.mealTargets[c][key]), 0);
-  return Object.fromEntries(cats.map((c) => [c, sum > 0 ? Math.max(0, s.mealTargets[c][key]) / sum : 1 / cats.length])) as Record<MealCategory, number>;
+  const cats = Object.keys(s.mealShares) as MealCategory[];
+  const sum = cats.reduce((acc, c) => acc + Math.max(0, s.mealShares[c][key]), 0);
+  return Object.fromEntries(cats.map((c) => [c, sum > 0 ? Math.max(0, s.mealShares[c][key]) / sum : 1 / cats.length])) as Record<MealCategory, number>;
 }
 
 export interface PaceItem {
@@ -267,7 +280,7 @@ export interface Pace {
 export function dayPace(meals: MealEntry[], date: ISODate, s: Settings, finished = false): Pace {
   const list = dayMeals(meals, date);
   const eaten = dayTotals(meals, date);
-  const cats = Object.keys(s.mealTargets) as MealCategory[];
+  const cats = Object.keys(s.mealShares) as MealCategory[];
   const logged = cats.filter((c) => list.some((m) => m.category === c));
   const remaining = cats.filter((c) => !logged.includes(c));
   const done = finished || remaining.length === 0;

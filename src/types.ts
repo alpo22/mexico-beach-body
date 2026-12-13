@@ -116,6 +116,7 @@ export interface DayTemplate {
   measure: boolean;
 }
 
+/** Absolute targets for one meal. Calculated from the daily targets and the meal shares. */
 export interface MealTarget {
   calories: number; // upper limit
   protein: number; // minimum
@@ -143,7 +144,8 @@ export interface Settings {
   daily: Nutrients; // protein and fibre are minimums, the rest are upper limits
   walkKm: number;
   restSeconds: number;
-  mealTargets: Record<MealCategory, MealTarget>;
+  /** Percent of each daily target that each meal gets. Each column adds up to 100. */
+  mealShares: Record<MealCategory, MealTarget>;
   thresholds: Thresholds;
 }
 

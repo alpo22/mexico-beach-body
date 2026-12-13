@@ -1,6 +1,6 @@
 import type { AppData, DayTemplate, FoodComponent, MealPreset, Nutrients, WorkoutTemplate } from './types';
 
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 
 const n = (calories: number, protein: number, carbs: number, fat: number, fibre: number, sugar: number, sodium: number): Nutrients => ({
   calories, protein, carbs, fat, fibre, sugar, sodium,
@@ -163,13 +163,15 @@ export function defaultData(): AppData {
       daily: n(1950, 160, 190, 63, 30, 40, 1500),
       walkKm: 5,
       restSeconds: 60,
-      mealTargets: {
-        breakfast: { calories: 550, protein: 25, fat: 22, sodium: 500 },
-        morningSnack: { calories: 320, protein: 15, fat: 12, sodium: 350 },
-        lunch: { calories: 550, protein: 30, fat: 20, sodium: 700 },
-        afternoonSnack: { calories: 350, protein: 10, fat: 22, sodium: 250 },
-        dinner: { calories: 650, protein: 40, fat: 22, sodium: 700 },
-        eveningSnack: { calories: 300, protein: 8, fat: 10, sodium: 350 },
+      // Percent of the daily target for each meal. Each column adds up to 100.
+      // Dinner gets the most protein. The evening snack is small and simple (for example cereal and milk).
+      mealShares: {
+        breakfast: { calories: 20, protein: 20, fat: 20, sodium: 17 },
+        morningSnack: { calories: 10, protein: 10, fat: 12, sodium: 10 },
+        lunch: { calories: 22, protein: 25, fat: 22, sodium: 23 },
+        afternoonSnack: { calories: 10, protein: 10, fat: 12, sodium: 8 },
+        dinner: { calories: 23, protein: 30, fat: 24, sodium: 22 },
+        eveningSnack: { calories: 15, protein: 5, fat: 10, sodium: 20 },
       },
       thresholds: { approachPct: 90, highPct: 120, lowProteinPct: 80, dailyOverPct: 100, dailyHighPct: 110 },
     },

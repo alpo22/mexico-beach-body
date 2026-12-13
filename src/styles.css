@@ -146,6 +146,7 @@ label.field > span, .num-label { display: block; font-size: 0.8rem; color: var(-
 .rating-reasons { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .reason { padding: 1px 7px; border-radius: 8px; background: var(--none-bg); white-space: nowrap; }
 .reason-green { background: var(--good-bg); }
+.reason-detail { font-variant-numeric: tabular-nums; opacity: 0.8; }
 .reason-yellow { background: var(--warn-bg); }
 .reason-red { background: var(--bad-bg); }
 

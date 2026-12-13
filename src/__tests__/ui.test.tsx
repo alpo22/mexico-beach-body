@@ -108,9 +108,11 @@ describe('meals', () => {
     await u.click(item);
     const dialog = screen.getByRole('dialog', { name: 'Edit meal' });
     await u.click(within(dialog).getByRole('button', { name: '×½' }));
-    // Half a sandwich: 602 mg sodium is under 90% of the 700 mg lunch limit, but protein is now low.
-    expect(within(dialog).queryByText('High sodium')).toBeNull();
+    // Half a sandwich: about 602 mg sodium is still far above the 345 mg lunch limit, and protein is now low.
+    expect(within(dialog).getByText('High sodium')).toBeTruthy();
+    expect(within(dialog).getByText(/60[23] of 345 mg/)).toBeTruthy();
     expect(within(dialog).getByText('Low protein')).toBeTruthy();
+    expect(within(dialog).getByText(/1[23] of 40 g/)).toBeTruthy();
     await u.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(stored().meals[0].servings).toBe(0.5);
 
@@ -128,10 +130,11 @@ describe('meals', () => {
     const row = screen.getByText('Apple and almonds').closest('li')!;
     await u.click(within(row).getByRole('button', { name: 'Adjust' }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Calories above limit')).toBeTruthy();
+    expect(within(dialog).getByText('High calories')).toBeTruthy();
+    expect(within(dialog).getByText(/385 of 195 kcal/)).toBeTruthy();
     const almonds = within(dialog).getByText('Almonds').closest('.ingredient') as HTMLElement;
     await u.click(within(almonds).getByRole('button', { name: '¼' }));
-    expect(within(dialog).getByText('Within targets')).toBeTruthy();
+    expect(within(dialog).getByText(/313 of 195 kcal/)).toBeTruthy();
     await u.click(within(dialog).getByRole('button', { name: /add to afternoon snack/i }));
     const meal = stored().meals[0];
     expect(meal.components.find((c) => c.name === 'Almonds')!.amount).toBe(0.25);
@@ -156,7 +159,7 @@ describe('meals', () => {
     ];
     for (const [label, v] of values) await u.type(within(dialog).getByLabelText(label), v);
     expect(within(dialog).getByText('High sodium')).toBeTruthy();
-    expect(within(dialog).getByText('Fat above limit')).toBeTruthy();
+    expect(within(dialog).getByText('High fat')).toBeTruthy();
     await u.click(within(dialog).getByLabelText(/also save as a reusable meal/i));
     await u.click(within(dialog).getByRole('button', { name: /add to dinner/i }));
     const d = stored();
