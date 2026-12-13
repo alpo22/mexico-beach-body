@@ -12,12 +12,14 @@ export interface Activity {
 export function activitiesFor(data: AppData, date: ISODate): Activity[] {
   const tpl = data.schedule[weekday(date)];
   if (!tpl) return [];
-  const list: Activity[] = tpl.walks.map((label, i) => ({ id: `walk:${i}`, date, kind: 'walk', label }));
-  if (tpl.workoutId) {
-    const w = data.workouts.find((x) => x.id === tpl.workoutId);
-    if (w) list.push({ id: 'workout', date, kind: 'workout', label: w.name, workoutId: w.id });
-  }
+  // Order of the day: weigh-in, first walk, workout, then the other walks.
+  const walks: Activity[] = tpl.walks.map((label, i) => ({ id: `walk:${i}`, date, kind: 'walk', label }));
+  const list: Activity[] = [];
   if (tpl.measure) list.push({ id: 'measure', date, kind: 'measure', label: 'Weigh-in & waist' });
+  list.push(...walks.slice(0, 1));
+  const w = tpl.workoutId ? data.workouts.find((x) => x.id === tpl.workoutId) : undefined;
+  if (w) list.push({ id: 'workout', date, kind: 'workout', label: w.name, workoutId: w.id });
+  list.push(...walks.slice(1));
   return list;
 }
 

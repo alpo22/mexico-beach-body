@@ -157,16 +157,16 @@ describe('activities and completion statistics', () => {
     d.profile.endDate = '2026-12-20';
     return d;
   };
-  it('schedules two walks, a workout and a weigh-in on Monday, one walk on Tuesday', () => {
+  it('orders Monday as weigh-in, morning walk, workout, evening walk; Tuesday has one walk', () => {
     const d = base();
-    expect(activitiesFor(d, '2026-12-14').map((a) => a.label)).toEqual(['Morning walk', 'Evening walk', 'Workout A', 'Weigh-in & waist']);
+    expect(activitiesFor(d, '2026-12-14').map((a) => a.label)).toEqual(['Weigh-in & waist', 'Morning walk', 'Workout A', 'Evening walk']);
     expect(activitiesFor(d, '2026-12-15').map((a) => a.label)).toEqual(['Walk']);
     expect(activitiesFor(d, '2026-12-16').find((a) => a.kind === 'workout')?.label).toBe('Workout B');
     expect(activitiesFor(d, '2026-12-18').find((a) => a.kind === 'workout')?.label).toBe('Workout C');
   });
   it('is missed only after the date has passed, and manual status wins', () => {
     const d = base();
-    const [walk] = activitiesFor(d, '2026-12-14');
+    const walk = activitiesFor(d, '2026-12-14').find((a) => a.kind === 'walk')!;
     expect(statusOf(d, walk, '2026-12-14')).toBe('pending');
     expect(statusOf(d, walk, '2026-12-15')).toBe('missed');
     d.walks.push({ id: 'w1', date: '2026-12-14', km: 2.5, slot: 'walk:0' });
