@@ -15,13 +15,13 @@ export function Settings() {
   return (
     <div className="page">
       <h1 className="page-title">Settings</h1>
-      <DataCard />
       <DemoCard />
       <ProfileCard />
       <StartCard />
       <DailyCard />
       <MealTargetsCard />
       <ThresholdsCard />
+      <DataCard />
       <ResetCard />
       <p className="tiny muted center">Mexico Beach Body · works offline · data stays on this device</p>
     </div>
