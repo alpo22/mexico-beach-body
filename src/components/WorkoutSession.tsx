@@ -74,7 +74,7 @@ export function WorkoutSession({ date, workoutId, onClose }: { date: ISODate; wo
   if (!tpl || !log) {
     return (
       <Sheet title="Workout" onClose={onClose}>
-        <p>This workout no longer exists. Check the weekly plan in Schedule.</p>
+        <p>This workout no longer exists. Check the weekly plan in Settings.</p>
       </Sheet>
     );
   }

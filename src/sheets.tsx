@@ -14,7 +14,7 @@ export type SheetState =
 export const SheetContext = createContext<(s: SheetState | null) => void>(() => {});
 export const useOpenSheet = () => useContext(SheetContext);
 
-export type Tab = 'dashboard' | 'schedule' | 'nutrition' | 'progress' | 'settings';
+export type Tab = 'dashboard' | 'activity' | 'nutrition' | 'progress' | 'settings';
 export const TabContext = createContext<(t: Tab) => void>(() => {});
 export const useGoTab = () => useContext(TabContext);
 
@@ -23,3 +23,4 @@ let pendingSection: string | null = null;
 export const requestSettingsSection = (id: string) => { pendingSection = id; };
 export const peekSettingsSection = () => pendingSection;
 export const clearSettingsSection = () => { pendingSection = null; };
+

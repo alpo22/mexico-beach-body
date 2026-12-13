@@ -5,7 +5,7 @@ import { App } from '../App';
 import { StoreProvider } from '../store';
 import { defaultData } from '../defaults';
 import { exportJSON, STORAGE_KEY } from '../lib/storage';
-import { today } from '../lib/dates';
+import { addDays, fmtShort, today } from '../lib/dates';
 import type { AppData } from '../types';
 
 const stored = (): AppData => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
@@ -195,6 +195,39 @@ describe('meals', () => {
     const table = screen.getByRole('table');
     expect(table.querySelectorAll('tbody tr').length).toBe(1);
     expect(table.querySelector('.cell-red')).toBeTruthy(); // protein far below 160 g
+  });
+});
+
+describe('activity', () => {
+  it('moves between days in Log and shows every day in History', async () => {
+    const u = userEvent.setup();
+    const d = ready();
+    const yesterday = addDays(today(), -1);
+    d.profile.startDate = addDays(today(), -2);
+    for (let i = 0; i < 7; i++) d.schedule[i] = { walks: ['Morning walk', 'Evening walk'], workoutId: 'A', measure: true };
+    d.walks.push({ id: 'w', date: yesterday, km: 2.4, slot: 'walk:0' });
+    d.measurements.push({ id: 'm', date: yesterday, values: { weight: 183.4, waist: 37 } });
+    renderApp(d);
+    await u.click(screen.getByRole('button', { name: 'Activity' }));
+
+    // Log: go back one day and fix a missed workout by hand.
+    expect(screen.queryByRole('button', { name: 'Back to today' })).toBeNull();
+    await u.click(screen.getByRole('button', { name: 'Show previous day' }));
+    expect(screen.getByRole('button', { name: 'Back to today' })).toBeTruthy();
+    await u.selectOptions(screen.getByRole('combobox', { name: 'Status of Workout A' }), 'completed');
+    expect(stored().statusOverrides[yesterday]).toEqual({ workout: 'completed' });
+
+    // History: one row per day so far, with what was done.
+    await u.click(screen.getByRole('tab', { name: 'History' }));
+    const table = screen.getByRole('table');
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(3);
+    const row = within(table).getByText(new RegExp(fmtShort(yesterday))).closest('tr')!;
+    expect(within(row).getByText('183.4').className).toBe('cell-green');
+    const [walkCell, kmCell] = within(row).getAllByText('2.4');
+    expect(walkCell.className).toBe('cell-green');
+    expect(kmCell.className).toBe('cell-red'); // 2.4 of 5 km
+    expect(within(row).getByText('A').className).toBe('cell-green');
+    expect(within(row).getByText('missed').className).toBe('cell-red'); // evening walk
   });
 });
 

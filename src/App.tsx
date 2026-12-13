@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { useStore } from './store';
 import { SheetContext, TabContext, type SheetState, type Tab } from './sheets';
 import { Dashboard } from './components/Dashboard';
-import { Schedule } from './components/Schedule';
 import { Nutrition } from './components/Nutrition';
 import { Progress } from './components/Progress';
 import { Settings } from './components/Settings';
+import { Activity } from './components/Activity';
 import { WalkSheet } from './components/WalkSheet';
 import { MeasurementSheet } from './components/MeasurementSheet';
 import { WorkoutSession } from './components/WorkoutSession';
@@ -15,7 +15,7 @@ import { DemoBar } from './components/DemoBar';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Today', icon: 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10' },
-  { id: 'schedule', label: 'Schedule', icon: 'M4 6h16M4 6v14h16V6M8 3v6M16 3v6M8 13l2 2 4-4' },
+  { id: 'activity', label: 'Activity', icon: 'M3 12h4l3-8 4 16 3-8h4' },
   { id: 'nutrition', label: 'Nutrition', icon: 'M7 3v8a3 3 0 006 0V3M10 3v18M17 3c-2 2-2 7 0 9v9' },
   { id: 'progress', label: 'Progress', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
   { id: 'settings', label: 'Settings', icon: 'M12 9a3 3 0 100 6 3 3 0 000-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4' },
@@ -53,7 +53,7 @@ export function App() {
           {saveError && <div className="banner banner-bad" role="alert">Could not save your data: {saveError}. Export a backup now.</div>}
           <DemoBar />
           {tab === 'dashboard' && <Dashboard />}
-          {tab === 'schedule' && <Schedule />}
+          {tab === 'activity' && <Activity />}
           {tab === 'nutrition' && <Nutrition />}
           {tab === 'progress' && <Progress />}
           {tab === 'settings' && <Settings />}

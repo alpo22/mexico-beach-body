@@ -11,14 +11,14 @@ import { LightDot, ProgressBar, RatingBadge } from './ui';
 const KEYS: (keyof Nutrients)[] = ['calories', 'protein', 'carbs', 'fat', 'sodium'];
 
 /** Dashboard card body: meal checklist, then on-track bars for the day. */
-export function TodayNutrition({ date }: { date: ISODate }) {
+export function TodayNutrition({ date, finished = false }: { date: ISODate; finished?: boolean }) {
   const { data } = useStore();
   const open = useOpenSheet();
   const s = data.settings;
   const meals = dayMeals(data.meals, date);
-  const pace = dayPace(data.meals, date, s);
+  const pace = dayPace(data.meals, date, s, finished);
   // While meals are still to come, rate the outlook (pace), not the partial totals.
-  const outlook = meals.length > 0 && pace.remaining.length > 0;
+  const outlook = meals.length > 0 && !pace.done;
   const rating: Rating = outlook ? outlookRating(pace) : rateDay(dayTotals(data.meals, date), meals.length, s);
 
   return (
@@ -72,15 +72,15 @@ export function TodayNutrition({ date }: { date: ISODate }) {
                     <span className="muted"> / {fmtNutrient(k, p.target)}{isMin ? ' min' : ''}</span>
                   </span>
                 </div>
-                <ProgressBar value={p.eaten} max={p.target} marker={pace.remaining.length ? p.expected : undefined} label={NUTRIENT_LABELS[k]} />
+                <ProgressBar value={p.eaten} max={p.target} marker={pace.done ? undefined : p.expected} label={NUTRIENT_LABELS[k]} />
                 <div className="tiny muted spread">
                   <span>{p.left}</span>
-                  {pace.remaining.length > 0 && <span>Projected: {fmtNutrient(k, p.projected)}</span>}
+                  {!pace.done && <span>Projected: {fmtNutrient(k, p.projected)}</span>}
                 </div>
               </div>
             );
           })}
-          {pace.remaining.length > 0 && (
+          {!pace.done && (
             <p className="tiny muted" style={{ margin: 0 }}>
               ▍ marks where you should be after the meals you logged. "Projected" adds a normal share for each meal still to come.
             </p>

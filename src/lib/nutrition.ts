@@ -259,21 +259,23 @@ export interface PaceItem {
 export interface Pace {
   logged: MealCategory[];
   remaining: MealCategory[];
+  done: boolean; // every meal logged, or the day is over
   items: Record<keyof Nutrients, PaceItem>;
 }
 
-export function dayPace(meals: MealEntry[], date: ISODate, s: Settings): Pace {
+/** finished: the day is over, so meals not logged were not eaten. */
+export function dayPace(meals: MealEntry[], date: ISODate, s: Settings, finished = false): Pace {
   const list = dayMeals(meals, date);
   const eaten = dayTotals(meals, date);
   const cats = Object.keys(s.mealTargets) as MealCategory[];
   const logged = cats.filter((c) => list.some((m) => m.category === c));
   const remaining = cats.filter((c) => !logged.includes(c));
-  const done = remaining.length === 0;
+  const done = finished || remaining.length === 0;
   const items = {} as Record<keyof Nutrients, PaceItem>;
   for (const k of Object.keys(eaten) as (keyof Nutrients)[]) {
     const shares = mealShares(s, k);
     const target = s.daily[k];
-    const doneShare = logged.reduce((acc, c) => acc + shares[c], 0);
+    const doneShare = done ? 1 : logged.reduce((acc, c) => acc + shares[c], 0);
     const expected = target * doneShare;
     const projected = eaten[k] + target * (1 - doneShare);
     const isMin = MINIMUM_NUTRIENTS.includes(k);
@@ -290,5 +292,5 @@ export function dayPace(meals: MealEntry[], date: ISODate, s: Settings): Pace {
       : diff >= 0 ? `${fmtNum(diff)} ${unit} left` : `${fmtNum(-diff)} ${unit} over`;
     items[k] = { eaten: eaten[k], target, expected, projected, level, text: words[level], left };
   }
-  return { logged, remaining, items };
+  return { logged, remaining, done, items };
 }
