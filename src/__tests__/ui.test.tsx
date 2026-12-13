@@ -86,12 +86,17 @@ describe('meals', () => {
   it('adds a preset, shows a high-sodium rating, edits the serving and deletes it', async () => {
     const u = userEvent.setup();
     renderApp(ready());
-    await u.click(screen.getByRole('button', { name: '+ Add meal' }));
-    await u.selectOptions(screen.getByRole('combobox', { name: 'Meal' }), 'lunch');
+    await u.click(screen.getByRole('button', { name: 'Add Lunch' }));
     await u.click(screen.getByText('Turkey sandwich'));
     expect(stored().meals).toHaveLength(1);
-    // Day rating on the dashboard.
-    expect(screen.getByText('Protein far below target')).toBeTruthy();
+    // The dashboard checklist shows lunch as logged, and the day so far.
+    expect(screen.queryByRole('button', { name: 'Add Lunch' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add another Lunch' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /turkey sandwich/i })).toBeTruthy();
+    // Sodium: 1,205 mg after lunch is far ahead of pace.
+    expect(screen.getByText('Day outlook:')).toBeTruthy();
+    expect(screen.getByText('Sodium heading over')).toBeTruthy();
+    expect(screen.getByText('Heading over')).toBeTruthy();
 
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
     const item = screen.getByText('Turkey sandwich').closest('button')!;
@@ -164,7 +169,7 @@ describe('meals', () => {
   it('manages saved meals in Settings, reached from Add a meal', async () => {
     const u = userEvent.setup();
     renderApp(ready());
-    await u.click(screen.getByRole('button', { name: '+ Add meal' }));
+    await u.click(screen.getByRole('button', { name: 'Add Breakfast' }));
     await u.click(screen.getByRole('button', { name: /manage saved meals/i }));
     expect(screen.queryByRole('dialog')).toBeNull();
     const section = document.getElementById('saved-meals') as HTMLDetailsElement;

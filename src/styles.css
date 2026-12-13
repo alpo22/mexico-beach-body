@@ -251,3 +251,10 @@ details[open] > summary::before { content: '▾'; }
 .sr-label .num-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 details.fold > summary { color: var(--text); justify-content: space-between; flex-direction: row-reverse; min-height: 28px; }
 details.fold > summary::before { color: var(--text-2); }
+.bar { position: relative; }
+.bar-marker { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--text); border-radius: 1px; }
+.pace-tag { font-size: 0.75rem; padding: 1px 7px; border-radius: 8px; margin-left: 6px; white-space: nowrap; }
+.meal-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.meal-row:last-child { border-bottom: 0; }
+.meal-row .tick { width: 32px; height: 32px; font-size: 0.95rem; cursor: default; }
+.meal-entry { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; width: 100%; }

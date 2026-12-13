@@ -1,27 +1,13 @@
 import { useStore } from '../store';
-import { useGoTab, useOpenSheet } from '../sheets';
 import { fmtLong, programPosition } from '../lib/dates';
-import type { MealCategory } from '../types';
 import { Card } from './ui';
 import { DayChecklist } from './DayChecklist';
-import { DailyNutrition } from './DailyNutrition';
-
-export function guessCategory(hour = new Date().getHours()): MealCategory {
-  if (hour < 10) return 'breakfast';
-  if (hour < 12) return 'morningSnack';
-  if (hour < 14) return 'lunch';
-  if (hour < 17) return 'afternoonSnack';
-  if (hour < 20) return 'dinner';
-  return 'eveningSnack';
-}
+import { TodayNutrition } from './TodayNutrition';
 
 export function Dashboard() {
   const { data, now } = useStore();
-  const open = useOpenSheet();
-  const goTab = useGoTab();
   const { profile } = data;
   const pos = programPosition(profile.startDate, profile.endDate, now);
-
 
   return (
     <div className="page">
@@ -44,14 +30,8 @@ export function Dashboard() {
         <DayChecklist date={now} />
       </Card>
 
-      <Card
-        title="Today's nutrition"
-        action={<button type="button" className="btn btn-sm" onClick={() => open({ type: 'mealAdd', date: now, category: guessCategory() })}>+ Add meal</button>}
-      >
-        <DailyNutrition date={now} />
-        <button type="button" className="btn-ghost btn-sm" style={{ marginTop: 8, paddingLeft: 0 }} onClick={() => goTab('nutrition')}>
-          See meals →
-        </button>
+      <Card title="Today's nutrition">
+        <TodayNutrition date={now} />
       </Card>
     </div>
   );

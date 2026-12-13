@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultData } from '../defaults';
 import {
-  cellLevel, dayTotals, mealNutrients, parseNutritionText, rateDay, rateMeal, rateMealEntry,
+  cellLevel, dayPace, dayTotals, mealNutrients, parseNutritionText, rateDay, rateMeal, rateMealEntry,
 } from '../lib/nutrition';
 import { activitiesFor, programStats, statusOf, walkKm } from '../lib/activities';
 import { addDays, daysBetween, programPosition } from '../lib/dates';
@@ -142,6 +142,42 @@ describe('daily rating', () => {
     expect(cellLevel('sodium', 1400, d.settings)).toBe('green');
     expect(cellLevel('sodium', 1600, d.settings)).toBe('yellow');
     expect(cellLevel('sodium', 2000, d.settings)).toBe('red');
+  });
+});
+
+describe('on track for today (pace)', () => {
+  const d = defaultData();
+  const s = d.settings;
+  const custom = (category: MealEntry['category'], n: Partial<MealEntry['components'][0]['nutrients']>): MealEntry => ({
+    id: category, date: '2026-12-14', category, name: category, servings: 1, treat: false,
+    components: [{ id: 'c', name: 'x', baseAmount: 1, amount: 1, unit: 'serving', estimated: true, nutrients: { calories: 0, protein: 0, carbs: 0, fat: 0, fibre: 0, sugar: 0, sodium: 0, ...n } }],
+  });
+  it('expects a share of the day after each logged meal', () => {
+    // Breakfast is 550 of 2720 meal-target calories.
+    const p = dayPace([custom('breakfast', { calories: 400, protein: 30 })], '2026-12-14', s);
+    expect(p.logged).toEqual(['breakfast']);
+    expect(p.items.calories.expected).toBeCloseTo(1950 * (550 / 2720), 5);
+    expect(p.items.calories.projected).toBeCloseTo(400 + 1950 * (1 - 550 / 2720), 5);
+    expect(p.items.calories.text).toBe('On track');
+    expect(p.items.calories.left).toBe('1,550 kcal left');
+  });
+  it('warns early when a nutrient is heading over or falling behind', () => {
+    const one = dayPace([custom('breakfast', { protein: 5 })], '2026-12-14', s);
+    expect(one.items.protein.text).toBe('A bit behind');
+    const p = dayPace([custom('breakfast', { calories: 1300, protein: 5, sodium: 1400 }), custom('lunch', { protein: 5 })], '2026-12-14', s);
+    expect(p.items.calories.text).toBe('Heading over');
+    expect(p.items.sodium.text).toBe('Heading over');
+    expect(p.items.protein.text).toBe('Falling behind');
+    expect(p.items.protein.left).toBe('150 g to go');
+  });
+  it('uses final words when every meal is logged', () => {
+    const all = (['breakfast', 'morningSnack', 'lunch', 'afternoonSnack', 'dinner', 'eveningSnack'] as const)
+      .map((c) => custom(c, { calories: 1950 / 6, protein: 30, sodium: 200 }));
+    const p = dayPace(all, '2026-12-14', s);
+    expect(p.remaining).toEqual([]);
+    expect(p.items.calories.text).toBe('On target');
+    expect(p.items.protein.text).toBe('On target');
+    expect(p.items.sodium.left).toBe('300 mg left');
   });
 });
 

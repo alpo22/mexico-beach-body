@@ -231,3 +231,64 @@ export function parseNutritionText(text: string): Partial<Nutrients> {
   }
   return out;
 }
+
+// ---------- Pace: are you on track for today? ----------
+
+/** Meal targets exist for these. Other nutrients follow the calorie split. */
+const PACE_KEY = (k: keyof Nutrients): 'calories' | 'protein' | 'fat' | 'sodium' =>
+  k === 'protein' || k === 'fat' || k === 'sodium' ? k : 'calories';
+
+/** Each meal's share of the day for one nutrient, from the meal targets. Shares add up to 1. */
+export function mealShares(s: Settings, k: keyof Nutrients): Record<MealCategory, number> {
+  const key = PACE_KEY(k);
+  const cats = Object.keys(s.mealTargets) as MealCategory[];
+  const sum = cats.reduce((acc, c) => acc + Math.max(0, s.mealTargets[c][key]), 0);
+  return Object.fromEntries(cats.map((c) => [c, sum > 0 ? Math.max(0, s.mealTargets[c][key]) / sum : 1 / cats.length])) as Record<MealCategory, number>;
+}
+
+export interface PaceItem {
+  eaten: number;
+  target: number;
+  expected: number; // where you should be after the meals logged so far
+  projected: number; // eaten + a normal share for each meal still to come
+  level: Light; // colour of the projected end of day
+  text: string;
+  left: string; // e.g. '650 kcal left', '20 g to go', '120 mg over'
+}
+
+export interface Pace {
+  logged: MealCategory[];
+  remaining: MealCategory[];
+  items: Record<keyof Nutrients, PaceItem>;
+}
+
+export function dayPace(meals: MealEntry[], date: ISODate, s: Settings): Pace {
+  const list = dayMeals(meals, date);
+  const eaten = dayTotals(meals, date);
+  const cats = Object.keys(s.mealTargets) as MealCategory[];
+  const logged = cats.filter((c) => list.some((m) => m.category === c));
+  const remaining = cats.filter((c) => !logged.includes(c));
+  const done = remaining.length === 0;
+  const items = {} as Record<keyof Nutrients, PaceItem>;
+  for (const k of Object.keys(eaten) as (keyof Nutrients)[]) {
+    const shares = mealShares(s, k);
+    const target = s.daily[k];
+    const doneShare = logged.reduce((acc, c) => acc + shares[c], 0);
+    const expected = target * doneShare;
+    const projected = eaten[k] + target * (1 - doneShare);
+    const isMin = MINIMUM_NUTRIENTS.includes(k);
+    // A projection is an estimate: allow 3% before warning, until every meal is logged.
+    const margin = done ? 1 : 1.03;
+    const level = cellLevel(k, isMin ? projected * margin : projected / margin, s);
+    const words: Record<Light, string> = isMin
+      ? { green: done ? 'On target' : 'On track', yellow: done ? 'Slightly under' : 'A bit behind', red: done ? 'Under' : 'Falling behind', none: '' }
+      : { green: done ? 'On target' : 'On track', yellow: done ? 'Slightly over' : 'Over pace', red: done ? 'Over' : 'Heading over', none: '' };
+    const diff = target - eaten[k];
+    const unit = NUTRIENT_UNITS[k];
+    const left = isMin
+      ? diff > 0 ? `${fmtNum(diff)} ${unit} to go` : 'Reached'
+      : diff >= 0 ? `${fmtNum(diff)} ${unit} left` : `${fmtNum(-diff)} ${unit} over`;
+    items[k] = { eaten: eaten[k], target, expected, projected, level, text: words[level], left };
+  }
+  return { logged, remaining, items };
+}

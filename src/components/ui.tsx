@@ -42,11 +42,13 @@ export function RatingBadge({ rating, compact = false }: { rating: Rating; compa
   );
 }
 
-export function ProgressBar({ value, max, level, label }: { value: number; max: number; level?: Light; label?: string }) {
+export function ProgressBar({ value, max, level, label, marker }: { value: number; max: number; level?: Light; label?: string; marker?: number }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+  const markPct = marker != null && max > 0 ? Math.min(100, (marker / max) * 100) : null;
   return (
     <div className="bar" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={Math.round(max)} aria-label={label}>
       <div className={`bar-fill ${level ? `bar-${level}` : ''}`} style={{ width: `${pct}%` }} />
+      {markPct != null && markPct > 0 && <div className="bar-marker" style={{ left: `calc(${markPct}% - 1px)` }} aria-hidden="true" />}
     </div>
   );
 }
