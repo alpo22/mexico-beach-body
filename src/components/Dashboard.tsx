@@ -1,10 +1,8 @@
 import { useStore } from '../store';
 import { useGoTab, useOpenSheet } from '../sheets';
 import { fmtLong, programPosition } from '../lib/dates';
-import { latestValue, startValue } from '../lib/measurements';
-import { fmtNum } from '../lib/nutrition';
 import type { MealCategory } from '../types';
-import { Card, Delta } from './ui';
+import { Card } from './ui';
 import { DayChecklist } from './DayChecklist';
 import { DailyNutrition } from './DailyNutrition';
 import { inDemo } from '../lib/demo';
@@ -25,10 +23,6 @@ export function Dashboard() {
   const { profile } = data;
   const pos = programPosition(profile.startDate, profile.endDate, now);
 
-  const weight = latestValue(data, 'weight');
-  const waist = latestValue(data, 'waist');
-  const startW = startValue(data, 'weight');
-  const startWaist = startValue(data, 'waist');
 
   return (
     <div className="page">
@@ -52,24 +46,6 @@ export function Dashboard() {
               : `Program starts in ${pos.daysUntilStart} ${pos.daysUntilStart === 1 ? 'day' : 'days'}`}
         </div>
       </header>
-
-      <div className="stats">
-        <button type="button" className="stat" onClick={() => open({ type: 'measure', date: now })}>
-          <div className="stat-label">Weight</div>
-          <div className="stat-value">{weight ? `${fmtNum(weight.value, 1)} lb` : '—'}</div>
-          <div className="stat-sub">
-            {weight && startW != null ? <Delta value={weight.value - startW} unit="lb" /> : <span className="muted">Tap to record</span>}
-            <span className="muted"> · goal {fmtNum(profile.targetWeight)} lb</span>
-          </div>
-        </button>
-        <button type="button" className="stat" onClick={() => open({ type: 'measure', date: now })}>
-          <div className="stat-label">Waist</div>
-          <div className="stat-value">{waist ? `${fmtNum(waist.value, 2)}″` : '—'}</div>
-          <div className="stat-sub">
-            {waist && startWaist != null ? <Delta value={waist.value - startWaist} unit="in" /> : <span className="muted">Tap to record</span>}
-          </div>
-        </button>
-      </div>
 
       <Card title="Today's activities">
         <DayChecklist date={now} />

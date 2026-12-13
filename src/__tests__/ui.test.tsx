@@ -42,7 +42,6 @@ describe('first run', () => {
     expect(d.onboarded).toBe(true);
     expect(d.profile.start).toEqual({ weight: 184.5, waist: 37.25 });
     expect(d.measurements[0]).toMatchObject({ date: today(), values: { weight: 184.5, waist: 37.25 } });
-    expect(screen.getByText('184.5 lb')).toBeTruthy();
   });
 
   it('never overwrites stored data just by opening the app', () => {
