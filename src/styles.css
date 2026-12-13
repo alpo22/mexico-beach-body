@@ -189,13 +189,17 @@ button.stat { border: 0; text-align: left; cursor: pointer; width: 100%; }
 .list-btn { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
 
 /* ---------- Sheets ---------- */
-.sheet-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); z-index: 40; display: flex; align-items: flex-end; justify-content: center; }
+/* Pop-ups cover the whole screen. */
+.sheet-backdrop { position: fixed; inset: 0; background: var(--bg); z-index: 40; display: flex; justify-content: center; }
 .sheet {
-  background: var(--bg); width: 100%; max-width: 640px; max-height: calc(100dvh - var(--safe-t) - 12px);
-  border-radius: 18px 18px 0 0; display: flex; flex-direction: column;
+  background: var(--bg); width: 100%; max-width: 640px; height: 100%;
+  display: flex; flex-direction: column;
 }
-.sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 14px 8px; }
-.sheet-body { overflow-y: auto; padding: 4px 14px 14px; -webkit-overflow-scrolling: touch; }
+.sheet-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: calc(var(--safe-t) + 10px) 14px 10px; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.sheet-body { flex: 1; overflow-y: auto; padding: 14px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .sheet-body > * + * { margin-top: 12px; }
 .sheet-foot { padding: 10px 14px calc(10px + var(--safe-b)); border-top: 1px solid var(--border); display: flex; gap: 8px; background: var(--surface); }
 .sheet-foot > * { flex: 1; }
