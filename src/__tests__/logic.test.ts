@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest';
+import { defaultData } from '../defaults';
+import {
+  cellLevel, dayTotals, mealNutrients, parseNutritionText, rateDay, rateMeal, rateMealEntry,
+} from '../lib/nutrition';
+import { activitiesFor, programStats, statusOf, walkKm } from '../lib/activities';
+import { addDays, daysBetween, programPosition } from '../lib/dates';
+import { estimate1RM, exerciseHistory, lastTime, newWorkoutLog } from '../lib/workouts';
+import { exportJSON, normalize, parseImport } from '../lib/storage';
+import type { AppData, MealEntry } from '../types';
+
+const preset = (d: AppData, id: string) => d.presets.find((p) => p.id === id)!;
+const entry = (d: AppData, id: string, date = '2026-12-14', servings = 1): MealEntry => {
+  const p = preset(d, id);
+  return { id: `m-${id}-${date}`, date, category: p.category, name: p.name, components: structuredClone(p.components), servings, treat: p.treat };
+};
+
+describe('dates', () => {
+  it('computes days remaining and program position', () => {
+    const p = programPosition('2026-12-14', '2027-01-25', '2026-12-13');
+    expect(p.started).toBe(false);
+    expect(p.daysUntilStart).toBe(1);
+    expect(p.daysRemaining).toBe(43);
+    expect(p.totalDays).toBe(43);
+    const q = programPosition('2026-12-14', '2027-01-25', '2026-12-22');
+    expect(q.week).toBe(2);
+    expect(q.dayNumber).toBe(9);
+    expect(q.dayOfWeek).toBe(2);
+  });
+  it('handles month and year boundaries', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(daysBetween('2026-12-14', '2027-01-25')).toBe(42);
+  });
+});
+
+describe('meal nutrition and serving sizes', () => {
+  it('adds up the turkey sandwich from its parts', () => {
+    const d = defaultData();
+    const t = mealNutrients(preset(d, 'p-turkey'));
+    expect(t.sodium).toBe(260 + 130 + 12 + 120 + 440 + 3 + 240);
+    expect(t.protein).toBeCloseTo(26.4, 1);
+  });
+  it('scales granola from its per-cup values', () => {
+    const d = defaultData();
+    const granola = preset(d, 'p-yogurt').components[1];
+    expect(mealNutrients({ components: [granola] }).calories).toBe(215);
+  });
+  it('changes almonds from 1/3 to 1/4 cup', () => {
+    const d = defaultData();
+    const p = structuredClone(preset(d, 'p-apple'));
+    const third = mealNutrients(p).calories;
+    p.components[1].amount = 0.25;
+    const quarter = mealNutrients(p).calories;
+    expect(third).toBeCloseTo(385, 0);
+    expect(quarter).toBeCloseTo(95 + 217.5, 1);
+  });
+  it('applies the servings multiplier', () => {
+    const d = defaultData();
+    const one = mealNutrients(entry(d, 'p-clif'));
+    const two = mealNutrients(entry(d, 'p-clif', undefined, 2));
+    expect(two.calories).toBe(one.calories * 2);
+  });
+});
+
+describe('meal traffic lights', () => {
+  const d = defaultData();
+  const s = d.settings;
+  it('rates the turkey sandwich red for sodium, with the reason', () => {
+    const r = rateMealEntry(entry(d, 'p-turkey'), s);
+    expect(r.level).toBe('red');
+    expect(r.reasons.map((x) => x.text)).toContain('High sodium');
+    expect(r.reasons.find((x) => x.issue === 'sodium')).toBeTruthy();
+  });
+  it('rates the Greek yogurt bowl green', () => {
+    const r = rateMealEntry(entry(d, 'p-yogurt'), s);
+    expect(r).toEqual({ level: 'green', reasons: [{ level: 'green', issue: 'ok', text: 'Within targets' }] });
+  });
+  it('gets better when the almond serving goes down', () => {
+    const big = entry(d, 'p-apple');
+    expect(rateMealEntry(big, s).level).toBe('yellow');
+    big.components[1].amount = 0.25;
+    expect(rateMealEntry(big, s).level).toBe('green');
+  });
+  it('shows every issue, not only the worst', () => {
+    const r = rateMeal({ calories: 900, protein: 5, carbs: 0, fat: 40, fibre: 0, sugar: 0, sodium: 300 }, s.mealTargets.lunch, s.thresholds);
+    const texts = r.reasons.map((x) => x.text);
+    expect(r.level).toBe('red');
+    expect(texts).toEqual(expect.arrayContaining(['High calories', 'High fat', 'Low protein']));
+    expect(texts).not.toContain('High sodium');
+  });
+  it('marks approaching and slightly-over limits yellow', () => {
+    const t = s.mealTargets.lunch; // sodium 700
+    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 650 }, t, s.thresholds).reasons[0].text).toBe('Sodium approaching limit');
+    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 760 }, t, s.thresholds).reasons[0].text).toBe('Sodium above limit');
+    expect(rateMeal({ calories: 100, protein: 40, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 900 }, t, s.thresholds).reasons[0].text).toBe('High sodium');
+  });
+  it('uses meal-specific targets: same food, different meal, different rating', () => {
+    const food = { calories: 550, protein: 40, carbs: 0, fat: 15, fibre: 0, sugar: 0, sodium: 400 };
+    expect(rateMeal(food, s.mealTargets.dinner, s.thresholds).level).toBe('green');
+    expect(rateMeal(food, s.mealTargets.eveningSnack, s.thresholds).level).toBe('red');
+  });
+  it('always rates a treat red', () => {
+    const r = rateMeal({ calories: 100, protein: 10, carbs: 0, fat: 1, fibre: 0, sugar: 0, sodium: 10 }, s.mealTargets.eveningSnack, s.thresholds, true);
+    expect(r.level).toBe('red');
+    expect(r.reasons[0].text).toBe('Treat');
+  });
+  it('follows edited thresholds immediately', () => {
+    const t2 = { ...s.thresholds, highPct: 200 };
+    expect(rateMealEntry(entry(d, 'p-turkey'), { ...s, thresholds: t2 }).reasons[0].text).toBe('Sodium above limit');
+  });
+});
+
+describe('daily rating', () => {
+  const d = defaultData();
+  it('says no meals when nothing is logged', () => {
+    expect(rateDay(dayTotals([], '2026-12-14'), 0, d.settings).level).toBe('none');
+  });
+  it('flags high daily sodium and low protein', () => {
+    const meals = [entry(d, 'p-turkey'), entry(d, 'p-eggs'), entry(d, 'p-cheerios')];
+    const totals = dayTotals(meals, '2026-12-14');
+    const r = rateDay(totals, meals.length, d.settings);
+    expect(r.level).toBe('red');
+    expect(r.reasons.map((x) => x.text)).toEqual(expect.arrayContaining(['Daily sodium too high', 'Protein below target']));
+  });
+  it('is green when on target', () => {
+    const totals = { calories: 1900, protein: 165, carbs: 180, fat: 60, fibre: 30, sugar: 30, sodium: 1400 };
+    expect(rateDay(totals, 4, d.settings).reasons[0].text).toBe('Daily nutrition on target');
+  });
+  it('colours history cells: protein is a minimum, sodium a limit', () => {
+    expect(cellLevel('protein', 170, d.settings)).toBe('green');
+    expect(cellLevel('protein', 140, d.settings)).toBe('yellow');
+    expect(cellLevel('protein', 90, d.settings)).toBe('red');
+    expect(cellLevel('sodium', 1400, d.settings)).toBe('green');
+    expect(cellLevel('sodium', 1600, d.settings)).toBe('yellow');
+    expect(cellLevel('sodium', 2000, d.settings)).toBe('red');
+  });
+});
+
+describe('ChatGPT reply parsing', () => {
+  it('reads the requested format', () => {
+    const v = parseNutritionText('Calories: 520\nProtein (g): 42\nCarbohydrates (g): 48\nFat (g): 16\nFibre (g): 6\nSugar (g): 7\nSodium (mg): 890');
+    expect(v).toEqual({ calories: 520, protein: 42, carbs: 48, fat: 16, fibre: 6, sugar: 7, sodium: 890 });
+  });
+  it('handles ranges, bullets, saturated fat and sodium in grams', () => {
+    const v = parseNutritionText('- **Calories:** 500–600 kcal\n- Saturated fat: 5 g\n- Total fat: 20 g\n- Fiber: 4g\n- Sodium: 1.2 g');
+    expect(v.calories).toBe(550);
+    expect(v.fat).toBe(20);
+    expect(v.fibre).toBe(4);
+    expect(v.sodium).toBe(1200);
+  });
+});
+
+describe('activities and completion statistics', () => {
+  const base = () => {
+    const d = defaultData();
+    d.profile.startDate = '2026-12-14'; // Monday
+    d.profile.endDate = '2026-12-20';
+    return d;
+  };
+  it('schedules two walks, a workout and a weigh-in on Monday, one walk on Tuesday', () => {
+    const d = base();
+    expect(activitiesFor(d, '2026-12-14').map((a) => a.label)).toEqual(['Morning walk', 'Evening walk', 'Workout A', 'Weigh-in & waist']);
+    expect(activitiesFor(d, '2026-12-15').map((a) => a.label)).toEqual(['Walk']);
+    expect(activitiesFor(d, '2026-12-16').find((a) => a.kind === 'workout')?.label).toBe('Workout B');
+    expect(activitiesFor(d, '2026-12-18').find((a) => a.kind === 'workout')?.label).toBe('Workout C');
+  });
+  it('is missed only after the date has passed, and manual status wins', () => {
+    const d = base();
+    const [walk] = activitiesFor(d, '2026-12-14');
+    expect(statusOf(d, walk, '2026-12-14')).toBe('pending');
+    expect(statusOf(d, walk, '2026-12-15')).toBe('missed');
+    d.walks.push({ id: 'w1', date: '2026-12-14', km: 2.5, slot: 'walk:0' });
+    expect(statusOf(d, walk, '2026-12-15')).toBe('completed');
+    d.statusOverrides['2026-12-14'] = { 'walk:0': 'missed' };
+    expect(statusOf(d, walk, '2026-12-15')).toBe('missed');
+  });
+  it('totals walking distance from several sessions', () => {
+    const d = base();
+    d.walks.push({ id: 'a', date: '2026-12-15', km: 2.2 }, { id: 'b', date: '2026-12-15', km: 3.1 }, { id: 'c', date: '2026-12-16', km: 9 });
+    expect(walkKm(d, '2026-12-15')).toBeCloseTo(5.3);
+  });
+  it('counts completion without counting future days as missed', () => {
+    const d = base();
+    // Monday: everything done. Tuesday: walk done (5 km). Today is Wednesday.
+    d.walks.push({ id: 'a', date: '2026-12-14', km: 2.5, slot: 'walk:0' }, { id: 'b', date: '2026-12-14', km: 2.5, slot: 'walk:1' });
+    d.walks.push({ id: 'c', date: '2026-12-15', km: 5, slot: 'walk:0' });
+    d.workoutLogs.push({ id: 'l', date: '2026-12-14', workoutId: 'A', completed: true, exercises: [] });
+    d.measurements.push({ id: 'm', date: '2026-12-14', values: { weight: 180, waist: 36 } });
+    const st = programStats(d, '2026-12-16');
+    expect(st.overall.completed).toBe(5);
+    expect(st.overall.missed).toBe(0);
+    expect(st.workouts).toMatchObject({ completed: 1, missed: 0, total: 3 });
+    expect(st.walkDays).toMatchObject({ completed: 2, due: 2, total: 7 });
+    expect(st.kmDays).toMatchObject({ achieved: 2, due: 2 });
+    expect(st.adherencePct).toBe(100);
+    // A week later, Wednesday-Sunday are missed.
+    const later = programStats(d, '2026-12-21');
+    expect(later.overall.missed).toBe(later.overall.total - 5);
+    expect(later.weekly[0].pct).toBe(Math.round((5 / later.overall.total) * 100));
+  });
+});
+
+describe('workouts', () => {
+  it('estimates one-rep max with Epley', () => {
+    expect(estimate1RM(30, 12)).toBeCloseTo(42);
+    expect(estimate1RM(50, 1)).toBe(50);
+    expect(estimate1RM(0, 10)).toBe(0);
+  });
+  it('shows last time from any workout and pre-fills weights', () => {
+    const d = defaultData();
+    const a = newWorkoutLog(d.workouts[0], '2026-12-14', [], 'l1');
+    const rdl = a.exercises.find((e) => e.key === 'romanian-deadlift')!;
+    rdl.sets = [{ weight: 40, reps: 12, done: true }, { weight: 40, reps: 12, done: true }, { weight: 40, reps: 10, done: true }];
+    a.completed = true;
+    // Workout C on Friday also has Romanian deadlifts.
+    const c = newWorkoutLog(d.workouts[2], '2026-12-18', [a], 'l2');
+    expect(c.exercises.find((e) => e.key === 'romanian-deadlift')!.sets[0].weight).toBe(40);
+    expect(lastTime([a], 'romanian-deadlift', '2026-12-18')?.date).toBe('2026-12-14');
+    expect(lastTime([a], 'romanian-deadlift', '2026-12-14')).toBeNull();
+    expect(exerciseHistory([a], 'romanian-deadlift')).toEqual([{ date: '2026-12-14', value: 56, kind: 'weight' }]);
+  });
+});
+
+describe('storage, export and import', () => {
+  it('round-trips through export and import', () => {
+    const d = defaultData();
+    d.onboarded = true;
+    d.meals.push(entry(d, 'p-turkey'));
+    d.measurements.push({ id: 'm', date: '2026-12-14', values: { weight: 181.2, waist: 37.5 } });
+    const res = parseImport(exportJSON(d));
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.meals).toEqual(d.meals);
+      expect(res.data.measurements).toEqual(d.measurements);
+      expect(res.data.settings).toEqual(d.settings);
+    }
+  });
+  it('rejects invalid files with a clear message', () => {
+    expect(parseImport('not json')).toEqual({ ok: false, error: 'This file is not valid JSON.' });
+    expect(parseImport('[1,2]').ok).toBe(false);
+    expect(parseImport('{"hello":1}').ok).toBe(false);
+    expect(parseImport('{"app":"other-app","data":{"meals":[]}}').ok).toBe(false);
+    expect(parseImport('{"meals":{"x":1}}')).toEqual({ ok: false, error: 'The "meals" section is damaged.' });
+  });
+  it('fills missing values with defaults and drops broken records only', () => {
+    const d = normalize({ settings: { daily: { calories: 2100 } }, meals: [{ date: 'bad' }, { date: '2026-12-14', name: 'Soup', components: [] }] });
+    expect(d.settings.daily.calories).toBe(2100);
+    expect(d.settings.daily.protein).toBe(160);
+    expect(d.settings.daily.sodium).toBe(1500);
+    expect(d.meals).toHaveLength(1);
+    expect(d.presets.length).toBeGreaterThan(5);
+    expect(d.schedule[1].workoutId).toBe('A');
+  });
+});

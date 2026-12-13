@@ -1,0 +1,325 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App } from '../App';
+import { StoreProvider } from '../store';
+import { defaultData } from '../defaults';
+import { exportJSON, STORAGE_KEY } from '../lib/storage';
+import { today } from '../lib/dates';
+import type { AppData } from '../types';
+
+const stored = (): AppData => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+
+function renderApp(data?: AppData) {
+  if (data) localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  return render(<StoreProvider><App /></StoreProvider>);
+}
+
+const ready = (): AppData => ({ ...defaultData(), onboarded: true, profile: { ...defaultData().profile, start: { weight: 185, waist: 38 } } });
+
+beforeEach(() => {
+  localStorage.clear();
+  window.location.hash = '';
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('first run', () => {
+  it('asks for starting weight and waist, then saves them', async () => {
+    const u = userEvent.setup();
+    renderApp();
+    const dialog = screen.getByRole('dialog', { name: /welcome/i });
+    const start = within(dialog).getByRole('button', { name: 'Start' });
+    expect((start as HTMLButtonElement).disabled).toBe(true);
+    await u.type(within(dialog).getByLabelText('Weight'), '184.5');
+    await u.type(within(dialog).getByLabelText('Waist'), '37.25');
+    await u.click(start);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const d = stored();
+    expect(d.onboarded).toBe(true);
+    expect(d.profile.start).toEqual({ weight: 184.5, waist: 37.25 });
+    expect(d.measurements[0]).toMatchObject({ date: today(), values: { weight: 184.5, waist: 37.25 } });
+    expect(screen.getByText('184.5 lb')).toBeTruthy();
+  });
+
+  it('never overwrites stored data just by opening the app', () => {
+    const d = ready();
+    d.meals.push({ id: 'x', date: today(), category: 'lunch', name: 'Kept', components: [], servings: 1, treat: false });
+    const text = JSON.stringify(d);
+    localStorage.setItem(STORAGE_KEY, text);
+    renderApp();
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(text);
+  });
+});
+
+describe('dashboard', () => {
+  it('checks off a walk with one tap and totals the distance', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    const tick = screen.getAllByRole('button', { name: /walk: pending/i })[0];
+    await u.click(tick);
+    expect(stored().walks).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /walk: completed/i }).length).toBeGreaterThan(0);
+    // Add an extra walk.
+    await u.click(screen.getByRole('button', { name: '+ Add a walk' }));
+    await u.click(screen.getByRole('button', { name: '3 km' }));
+    await u.click(screen.getByRole('button', { name: 'Save' }));
+    const total = stored().walks.reduce((s, w) => s + w.km, 0);
+    expect(total).toBeGreaterThanOrEqual(3.5);
+    expect(screen.getByText(/extra walk 1: 3 km/i)).toBeTruthy();
+  });
+
+  it('can set a status by hand', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    const select = screen.getAllByRole('combobox', { name: /status of/i })[0];
+    await u.selectOptions(select, 'missed');
+    expect(Object.values(stored().statusOverrides[today()])).toContain('missed');
+    await u.selectOptions(select, 'auto');
+    expect(stored().statusOverrides[today()]).toBeUndefined();
+  });
+});
+
+describe('meals', () => {
+  it('adds a preset, shows a high-sodium rating, edits the serving and deletes it', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: '+ Add meal' }));
+    await u.selectOptions(screen.getByRole('combobox', { name: 'Meal' }), 'lunch');
+    await u.click(screen.getByText('Turkey sandwich'));
+    expect(stored().meals).toHaveLength(1);
+    // Day rating on the dashboard.
+    expect(screen.getByText('Protein below target')).toBeTruthy();
+
+    await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+    const item = screen.getByText('Turkey sandwich').closest('button')!;
+    expect(within(item).getByText('High sodium')).toBeTruthy();
+    expect(within(item).getByText('🧂')).toBeTruthy();
+
+    await u.click(item);
+    const dialog = screen.getByRole('dialog', { name: 'Edit meal' });
+    await u.click(within(dialog).getByRole('button', { name: '×½' }));
+    // Half a sandwich: 602 mg sodium is under 90% of the 700 mg lunch limit, but protein is now low.
+    expect(within(dialog).queryByText('High sodium')).toBeNull();
+    expect(within(dialog).getByText('Low protein')).toBeTruthy();
+    await u.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(stored().meals[0].servings).toBe(0.5);
+
+    await u.click(screen.getByText(/Turkey sandwich ×½/));
+    await u.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(stored().meals).toHaveLength(0);
+  });
+
+  it('changes the almond serving with one tap', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+    await u.click(screen.getAllByRole('button', { name: '+ Add' })[3]); // afternoon snack
+    const row = screen.getByText('Apple and almonds').closest('li')!;
+    await u.click(within(row).getByRole('button', { name: 'Adjust' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Calories above limit')).toBeTruthy();
+    const almonds = within(dialog).getByText('Almonds').closest('.ingredient') as HTMLElement;
+    await u.click(within(almonds).getByRole('button', { name: '¼' }));
+    expect(within(dialog).getByText('Within targets')).toBeTruthy();
+    await u.click(within(dialog).getByRole('button', { name: /add to afternoon snack/i }));
+    const meal = stored().meals[0];
+    expect(meal.components.find((c) => c.name === 'Almonds')!.amount).toBe(0.25);
+  });
+
+  it('enters a custom meal from a ChatGPT reply and saves it as a preset', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+    await u.click(screen.getAllByRole('button', { name: '+ Add' })[4]); // dinner
+    await u.click(screen.getByRole('button', { name: /custom meal/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Custom meal' });
+    await u.type(within(dialog).getByLabelText('Name'), 'Salmon bowl');
+    await u.click(within(dialog).getByText(/get values from chatgpt/i));
+    fireEvent.change(within(dialog).getByLabelText('3. Paste the reply'), {
+      target: { value: 'Calories: 640\nProtein (g): 44\nCarbohydrates (g): 55\nFat (g): 24\nFibre (g): 6\nSugar (g): 8\nSodium (mg): 980' },
+    });
+    await u.click(within(dialog).getByRole('button', { name: '4. Fill in values' }));
+    expect(within(dialog).getByText('Filled 7 of 7 values. Check them below.')).toBeTruthy();
+    expect(within(dialog).getByText('High sodium')).toBeTruthy();
+    expect(within(dialog).getByText('Fat above limit')).toBeTruthy();
+    await u.click(within(dialog).getByLabelText(/also save as a reusable meal/i));
+    await u.click(within(dialog).getByRole('button', { name: /add to dinner/i }));
+    const d = stored();
+    expect(d.meals[0]).toMatchObject({ name: 'Salmon bowl', category: 'dinner' });
+    expect(d.meals[0].components[0].nutrients.sodium).toBe(980);
+    expect(d.presets.some((p) => p.name === 'Salmon bowl')).toBe(true);
+
+    // Reuse it from the saved meals.
+    await u.click(screen.getAllByRole('button', { name: '+ Add' })[4]);
+    await u.click(within(screen.getByRole('dialog')).getByText('Salmon bowl'));
+    expect(stored().meals).toHaveLength(2);
+  });
+
+  it('shows the history table with coloured cells', async () => {
+    const u = userEvent.setup();
+    const d = ready();
+    d.profile.startDate = today();
+    const p = d.presets.find((x) => x.id === 'p-turkey')!;
+    d.meals.push({ id: 'm', date: today(), category: 'lunch', name: p.name, components: p.components, servings: 1, treat: false });
+    renderApp(d);
+    await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+    await u.click(screen.getByRole('tab', { name: 'History' }));
+    const table = screen.getByRole('table');
+    expect(table.querySelectorAll('tbody tr').length).toBe(1);
+    expect(table.querySelector('.cell-red')).toBeTruthy(); // protein far below 160 g
+  });
+});
+
+describe('measurements', () => {
+  it('records, edits and deletes a measurement', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: 'Progress' }));
+    await u.click(screen.getByRole('button', { name: '+ Record' }));
+    let dialog = screen.getByRole('dialog');
+    await u.type(within(dialog).getByLabelText('Weight'), '182');
+    await u.type(within(dialog).getByLabelText('Waist'), '37');
+    await u.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(stored().measurements[0].values).toEqual({ weight: 182, waist: 37 });
+
+    await u.click(screen.getByText(/1 records/));
+    await u.click(screen.getByText(/Weight 182/));
+    dialog = screen.getByRole('dialog', { name: 'Edit measurement' });
+    const w = within(dialog).getByLabelText('Weight');
+    await u.clear(w);
+    await u.type(w, '181.5');
+    await u.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(stored().measurements[0].values.weight).toBe(181.5);
+
+    await u.click(screen.getByText(/Weight 181.5/));
+    await u.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(stored().measurements).toHaveLength(0);
+  });
+
+  it('converts kg and cm to lb and inches', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: 'Progress' }));
+    await u.click(screen.getByRole('button', { name: '+ Record' }));
+    const dialog = screen.getByRole('dialog');
+    await u.click(within(dialog).getByRole('tab', { name: 'kg' }));
+    await u.click(within(dialog).getByRole('tab', { name: 'cm' }));
+    await u.type(within(dialog).getByLabelText('Weight'), '80');
+    await u.type(within(dialog).getByLabelText('Waist'), '91.44');
+    await u.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const v = stored().measurements[0].values;
+    expect(v.weight).toBeCloseTo(176.37, 1);
+    expect(v.waist).toBeCloseTo(36, 2);
+  });
+});
+
+describe('workouts', () => {
+  it('records sets, starts the rest timer, shows last time and finishes', async () => {
+    const u = userEvent.setup();
+    const d = ready();
+    // Make every day a Workout A day so the test does not depend on the weekday.
+    for (let i = 0; i < 7; i++) d.schedule[i] = { walks: ['Walk'], workoutId: 'A', measure: false };
+    d.workoutLogs.push({
+      id: 'old', date: '2020-01-01', workoutId: 'A', completed: true,
+      exercises: [{ key: 'goblet-squat', name: 'Goblet squat', kind: 'weight', sets: [{ weight: 35, reps: 12, done: true }] }],
+    });
+    renderApp(d);
+    await u.click(screen.getByRole('button', { name: /workout a: pending/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Last time: .* — 35×12/)).toBeTruthy();
+    const weight = within(dialog).getAllByLabelText('Set 1 weight')[0] as HTMLInputElement;
+    expect(weight.value).toBe('35'); // pre-filled from last time
+    await u.clear(weight);
+    await u.type(weight, '40');
+    expect((within(dialog).getAllByLabelText('Set 2 weight')[0] as HTMLInputElement).value).toBe('40');
+    await u.click(within(dialog).getAllByRole('button', { name: 'Set 1 not done' })[0]);
+    expect(screen.getByRole('timer')).toBeTruthy();
+    expect(screen.getByText('1:00')).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('timer')).toBeNull();
+    await u.click(within(dialog).getByRole('button', { name: 'Finish workout' }));
+    const log = stored().workoutLogs.find((l) => l.id !== 'old')!;
+    expect(log.completed).toBe(true);
+    expect(log.exercises[0].sets[0]).toEqual({ weight: 40, reps: 12, done: true });
+    expect(screen.getByRole('button', { name: /workout a: completed/i })).toBeTruthy();
+  });
+
+  it('edits exercises in the schedule', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: 'Schedule' }));
+    await u.click(screen.getByRole('tab', { name: 'Workouts' }));
+    const name = screen.getAllByLabelText('Exercise name')[0];
+    await u.clear(name);
+    await u.type(name, 'Front squat');
+    expect(stored().workouts[0].exercises[0].name).toBe('Front squat');
+    const sets = screen.getAllByLabelText('Sets')[0];
+    await u.clear(sets);
+    await u.type(sets, '4');
+    expect(stored().workouts[0].exercises[0].sets).toBe(4);
+    await u.type(screen.getAllByLabelText('New exercise name')[1], 'Hammer curls');
+    await u.click(screen.getAllByRole('button', { name: 'Add' })[1]);
+    expect(stored().workouts[1].exercises.at(-1)).toMatchObject({ name: 'Hammer curls', key: 'hammer-curls' });
+  });
+});
+
+describe('settings, export and import', () => {
+  it('edits targets and they persist', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: 'Settings' }));
+    const sodium = screen.getByLabelText('Sodium');
+    expect((sodium as HTMLInputElement).value).toBe('1500');
+    await u.clear(sodium);
+    await u.type(sodium, '2300');
+    expect(stored().settings.daily.sodium).toBe(2300);
+  });
+
+  it('imports a valid backup and rejects a bad file', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: 'Settings' }));
+    const input = screen.getByTestId('import-input') as HTMLInputElement;
+
+    await u.upload(input, new File(['{oops'], 'bad.json', { type: 'application/json' }));
+    expect(await screen.findByText('This file is not valid JSON.')).toBeTruthy();
+
+    const backup = ready();
+    backup.measurements.push({ id: 'm1', date: '2026-12-14', values: { weight: 179 } });
+    await u.upload(input, new File([exportJSON(backup)], 'good.json', { type: 'application/json' }));
+    await waitFor(() => expect(stored().measurements).toHaveLength(1));
+    expect(window.confirm).toHaveBeenCalled();
+  });
+
+  it('resets the program only after confirmation', async () => {
+    const u = userEvent.setup();
+    const d = ready();
+    d.walks.push({ id: 'w', date: today(), km: 3 });
+    renderApp(d);
+    await u.click(screen.getByRole('button', { name: 'Settings' }));
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    await u.click(screen.getByRole('button', { name: /reset program/i }));
+    expect(stored()?.walks ?? d.walks).toHaveLength(1);
+    await u.click(screen.getByRole('button', { name: /reset program/i }));
+    expect(stored().walks).toHaveLength(0);
+    expect(stored().profile.start.weight).toBe(185);
+  });
+});
+
+describe('progress', () => {
+  it('renders charts and stats with real data', async () => {
+    const u = userEvent.setup();
+    const d = ready();
+    d.measurements.push({ id: 'a', date: '2026-12-14', values: { weight: 184, waist: 37.5 } }, { id: 'b', date: '2026-12-16', values: { weight: 183, waist: 37.25, chest: 41 } });
+    renderApp(d);
+    await u.click(screen.getByRole('button', { name: 'Progress' }));
+    expect(screen.getByText('Weight over time')).toBeTruthy();
+    expect(screen.getByText('Program completion')).toBeTruthy();
+    expect(screen.getByText('Other measurements')).toBeTruthy();
+    expect(screen.getByText('183 lb')).toBeTruthy();
+  });
+});
