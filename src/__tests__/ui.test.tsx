@@ -99,6 +99,8 @@ describe('meals', () => {
     expect(screen.getByText('Heading over')).toBeTruthy();
 
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+
+    await u.click(screen.getByRole('tab', { name: 'Log' }));
     const item = screen.getByText('Turkey sandwich').closest('button')!;
     expect(within(item).getByText('High sodium')).toBeTruthy();
     expect(within(item).getByText('🧂')).toBeTruthy();
@@ -121,6 +123,7 @@ describe('meals', () => {
     const u = userEvent.setup();
     renderApp(ready());
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+    await u.click(screen.getByRole('tab', { name: 'Log' }));
     await u.click(screen.getAllByRole('button', { name: '+ Add' })[3]); // afternoon snack
     const row = screen.getByText('Apple and almonds').closest('li')!;
     await u.click(within(row).getByRole('button', { name: 'Adjust' }));
@@ -138,6 +141,7 @@ describe('meals', () => {
     const u = userEvent.setup();
     renderApp(ready());
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+    await u.click(screen.getByRole('tab', { name: 'Log' }));
     await u.click(screen.getAllByRole('button', { name: '+ Add' })[4]); // dinner
     await u.click(screen.getByRole('button', { name: /custom meal/i }));
     const dialog = screen.getByRole('dialog', { name: 'Custom meal' });
@@ -191,6 +195,7 @@ describe('meals', () => {
     d.meals.push({ id: 'm', date: today(), category: 'lunch', name: p.name, components: p.components, servings: 1, treat: false });
     renderApp(d);
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+    await u.click(screen.getByRole('tab', { name: 'Log' }));
     await u.click(screen.getByRole('tab', { name: 'History' }));
     const table = screen.getByRole('table');
     expect(table.querySelectorAll('tbody tr').length).toBe(1);
@@ -209,6 +214,11 @@ describe('activity', () => {
     d.measurements.push({ id: 'm', date: yesterday, values: { weight: 183.4, waist: 37 } });
     renderApp(d);
     await u.click(screen.getByRole('button', { name: 'Activity' }));
+    // History is the first view and opens first.
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['History', 'Log']);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    await u.click(screen.getByRole('tab', { name: 'Log' }));
 
     // Log: go back one day and fix a missed workout by hand.
     expect(screen.queryByRole('button', { name: 'Back to today' })).toBeNull();
@@ -375,15 +385,29 @@ describe('settings, export and import', () => {
 });
 
 describe('progress', () => {
-  it('renders charts and stats with real data', async () => {
+  it('shows completion first, a chart per measurement and a chart per exercise', async () => {
     const u = userEvent.setup();
     const d = ready();
     d.measurements.push({ id: 'a', date: '2026-12-14', values: { weight: 184, waist: 37.5 } }, { id: 'b', date: '2026-12-16', values: { weight: 183, waist: 37.25, chest: 41 } });
+    d.workoutLogs.push({
+      id: 'l', date: '2026-12-14', workoutId: 'A', completed: true,
+      exercises: [{ key: 'goblet-squat', name: 'Goblet squat', kind: 'weight', sets: [{ weight: 30, reps: 12, done: true }] }],
+    }, {
+      id: 'l2', date: '2026-12-16', workoutId: 'A', completed: true,
+      exercises: [{ key: 'goblet-squat', name: 'Goblet squat', kind: 'weight', sets: [{ weight: 35, reps: 12, done: true }] }],
+    });
     renderApp(d);
     await u.click(screen.getByRole('button', { name: 'Progress' }));
-    expect(screen.getByText('Weight over time')).toBeTruthy();
-    expect(screen.getByText('Program completion')).toBeTruthy();
-    expect(screen.getByText('Other measurements')).toBeTruthy();
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings[0]).toBe('Program completion');
+    expect(headings).toEqual(expect.arrayContaining(['Weight', 'Waist', 'Chest', 'Strength progress']));
+    expect(headings).not.toContain('Hips'); // no data yet
     expect(screen.getByText('183 lb')).toBeTruthy();
+    // Every exercise is listed, with no select box.
+    expect(screen.queryByRole('combobox', { name: 'Exercise' })).toBeNull();
+    for (const name of ['Goblet squat', 'Dumbbell curls', 'Bicycle crunches']) expect(screen.getByText(name)).toBeTruthy();
+    expect(screen.getAllByText('Romanian deadlift')).toHaveLength(1); // in A and C, shown once
+    expect(screen.getByText(/also in Workout C/)).toBeTruthy();
+    expect(screen.getByText('▲ +7 lb')).toBeTruthy(); // 42 → 49 est. 1-rep max
   });
 });

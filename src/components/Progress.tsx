@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore } from '../store';
 import { useOpenSheet } from '../sheets';
@@ -7,21 +6,22 @@ import { BODY_LABELS, latestValue, series, startValue, unitOf } from '../lib/mea
 import { programStats } from '../lib/activities';
 import { fmtNum } from '../lib/nutrition';
 import { exerciseHistory, fmtSets, scoreLabel } from '../lib/workouts';
-import type { BodyField } from '../types';
+import type { BodyField, ExerciseLog } from '../types';
 import { OPTIONAL_BODY_FIELDS } from '../types';
 import { Card, Delta, Stat, useChartColors } from './ui';
 
 export function Progress() {
+  const { data } = useStore();
+  // Weight and waist always; other measurements once they have data.
+  const fields: BodyField[] = ['weight', 'waist', ...OPTIONAL_BODY_FIELDS.filter((f) => series(data, f).length > 0)];
   return (
     <div className="page">
       <h1 className="page-title">Progress</h1>
-      <BodySummary />
-      <MeasureChart field="weight" />
-      <MeasureChart field="waist" />
-      <OptionalMeasurements />
-      <MeasurementLog />
       <Completion />
-      <ExerciseProgress />
+      <BodySummary />
+      {fields.map((f) => <MeasureChart key={f} field={f} />)}
+      <MeasurementLog />
+      <StrengthProgress />
     </div>
   );
 }
@@ -80,20 +80,31 @@ function MeasureChart({ field }: { field: BodyField }) {
   const start = startValue(data, field);
   // Scale to the recorded data so small changes stay visible. The target line shows only when it is in range.
   const values = pts.map((p) => p.value);
-  const lo = Math.floor(Math.min(...values) - 1), hi = Math.ceil(Math.max(...values) + 1);
+  const pad = u === 'lb' ? 1 : 0.5;
+  const lo = Math.floor((Math.min(...values) - pad) * 2) / 2, hi = Math.ceil((Math.max(...values) + pad) * 2) / 2;
+  const latest = pts.length ? pts[pts.length - 1].value : null;
+  const ticks = axisTicks(lo, hi);
   const targetInRange = !!target && target >= lo && target <= hi;
   return (
-    <Card title={`${BODY_LABELS[field]} over time`}>
+    <Card title={BODY_LABELS[field]}>
+      {start != null && latest != null && (
+        <p className="small" style={{ marginTop: -4 }}>
+          <span className="muted">Start</span> {fmtNum(start, 2)} {u} · <span className="muted">Latest</span> {fmtNum(latest, 2)} {u} ·{' '}
+          {field === 'weight' || field === 'waist' || field === 'hips'
+            ? <Delta value={latest - start} unit={u} />
+            : <span>{latest - start > 0 ? '+' : ''}{fmtNum(latest - start, 2)} {u}</span>}
+        </p>
+      )}
       {pts.length === 0 ? (
         <p className="small muted">No {BODY_LABELS[field].toLowerCase()} recorded yet.{start != null ? ` Start: ${fmtNum(start, 1)} ${u}.` : ''}</p>
       ) : (
         <>
-          <div className="chart">
+          <div className={field === 'weight' || field === 'waist' ? 'chart' : 'chart-sm'}>
             <ResponsiveContainer>
-              <LineChart data={pts} margin={{ top: 10, right: 12, bottom: 0, left: -12 }}>
+              <LineChart data={pts} margin={{ top: 10, right: 12, bottom: 0, left: -6 }}>
                 <CartesianGrid stroke={c.grid} vertical={false} />
                 <XAxis dataKey="t" type="number" scale="time" domain={pts.length === 1 ? [pts[0].t - 3 * 864e5, pts[0].t + 3 * 864e5] : ['dataMin', 'dataMax']} tickFormatter={tickDate} tick={{ fill: c.axis, fontSize: 11 }} stroke={c.grid} minTickGap={24} />
-                <YAxis domain={[lo, hi]} allowDecimals={false} tick={{ fill: c.axis, fontSize: 11 }} stroke={c.grid} width={44} />
+                <YAxis domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} tick={{ fill: c.axis, fontSize: 11 }} stroke={c.grid} width={44} />
                 <Tooltip
                   labelFormatter={(t) => tickDate(Number(t))}
                   formatter={(v) => [`${v} ${u}`, BODY_LABELS[field]]}
@@ -109,35 +120,6 @@ function MeasureChart({ field }: { field: BodyField }) {
           </p>
         </>
       )}
-    </Card>
-  );
-}
-
-function OptionalMeasurements() {
-  const { data } = useStore();
-  const fields = OPTIONAL_BODY_FIELDS.filter((f) => series(data, f).length > 0 || data.profile.start[f] != null);
-  if (fields.length === 0) return null;
-  return (
-    <Card title="Other measurements">
-      <div className="table-wrap">
-        <table className="data">
-          <thead><tr><th /><th scope="col">Start</th><th scope="col">Latest</th><th scope="col">Change</th></tr></thead>
-          <tbody>
-            {fields.map((f) => {
-              const s = startValue(data, f), l = latestValue(data, f);
-              return (
-                <tr key={f}>
-                  <th scope="row">{BODY_LABELS[f]}</th>
-                  <td>{s != null ? `${fmtNum(s, 2)}″` : '—'}</td>
-                  <td>{l ? `${fmtNum(l.value, 2)}″` : '—'}</td>
-                  {/* Neutral colour: for arms, chest and thighs a gain can be good. */}
-                  <td>{s != null && l ? `${l.value - s > 0 ? '+' : ''}${fmtNum(l.value - s, 2)}″` : '—'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
     </Card>
   );
 }
@@ -243,52 +225,81 @@ function Completion() {
   );
 }
 
-function ExerciseProgress() {
+/** One small chart per exercise, grouped by workout. */
+function StrengthProgress() {
   const { data } = useStore();
-  const c = useChartColors();
-  const options = new Map<string, string>();
-  for (const w of data.workouts) for (const e of w.exercises) options.set(e.key, e.name);
-  for (const l of data.workoutLogs) for (const e of l.exercises) if (!options.has(e.key)) options.set(e.key, e.name);
-  const keys = [...options.keys()];
-  const [key, setKey] = useState(keys[0] ?? '');
-  const hist = exerciseHistory(data.workoutLogs, key);
-  const kind = hist[0]?.kind ?? data.workouts.flatMap((w) => w.exercises).find((e) => e.key === key)?.kind ?? 'weight';
-  const pts = hist.map((h) => ({ t: ts(h.date), value: h.value }));
-  const sessions = data.workoutLogs
-    .map((l) => ({ date: l.date, ex: l.exercises.find((e) => e.key === key) }))
-    .filter((x) => x.ex && fmtSets(x.ex) !== '—')
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const seen = new Set<string>();
+  const groups: { title: string; items: { key: string; name: string; kind: ExerciseLog['kind']; alsoIn: string[] }[] }[] = [];
+  for (const w of data.workouts) {
+    const items = w.exercises.filter((e) => !seen.has(e.key)).map((e) => {
+      seen.add(e.key);
+      const alsoIn = data.workouts.filter((o) => o.id !== w.id && o.exercises.some((x) => x.key === e.key)).map((o) => o.name);
+      return { key: e.key, name: e.name, kind: e.kind, alsoIn };
+    });
+    if (items.length) groups.push({ title: w.name, items });
+  }
+  // Exercises you did in the past that are no longer in any workout.
+  const old = new Map<string, ExerciseLog>();
+  for (const l of data.workoutLogs) for (const e of l.exercises) if (!seen.has(e.key)) old.set(e.key, e);
+  if (old.size) groups.push({ title: 'No longer in a workout', items: [...old.values()].map((e) => ({ key: e.key, name: e.name, kind: e.kind, alsoIn: [] })) });
 
   return (
     <Card title="Strength progress">
-      <select aria-label="Exercise" value={key} onChange={(e) => setKey(e.target.value)}>
-        {keys.map((k) => <option key={k} value={k}>{options.get(k)}</option>)}
-      </select>
-      <p className="small muted">
-        {scoreLabel(kind)}{kind === 'weight' ? ': best set each session, weight × (1 + reps ÷ 30).' : ' each session.'}
+      <p className="small muted" style={{ marginTop: -4 }}>
+        Weights: estimated 1-rep max from your best set each session, weight × (1 + reps ÷ 30). Bodyweight: total reps. Timed: total seconds.
       </p>
-      {pts.length === 0 ? (
-        <p className="small muted">No sessions recorded yet.</p>
-      ) : (
-        <div className="chart">
+      {groups.map((g) => (
+        <div key={g.title} style={{ marginTop: 14 }}>
+          <h3>{g.title}</h3>
+          {g.items.map((it) => <ExerciseChart key={it.key} exKey={it.key} name={it.name} kind={it.kind} alsoIn={it.alsoIn} />)}
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function ExerciseChart({ exKey, name, kind, alsoIn }: { exKey: string; name: string; kind: ExerciseLog['kind']; alsoIn: string[] }) {
+  const { data } = useStore();
+  const c = useChartColors();
+  const hist = exerciseHistory(data.workoutLogs, exKey);
+  const pts = hist.map((h) => ({ t: ts(h.date), value: h.value }));
+  const last = [...data.workoutLogs]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((l) => ({ date: l.date, ex: l.exercises.find((e) => e.key === exKey) }))
+    .find((x) => x.ex && fmtSets(x.ex) !== '—');
+  const unit = kind === 'weight' ? 'lb' : kind === 'time' ? 's' : 'reps';
+  const change = pts.length > 1 ? pts[pts.length - 1].value - pts[0].value : null;
+  return (
+    <div style={{ padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
+      <div className="spread">
+        <strong>{name}</strong>
+        {change != null && <span className={change > 0 ? 'delta-good small' : change < 0 ? 'delta-bad small' : 'muted small'}>{change > 0 ? '▲ +' : change < 0 ? '▼ ' : '±'}{fmtNum(change, 1)} {unit}</span>}
+      </div>
+      <div className="tiny muted">
+        {last ? `Last: ${fmtShort(last.date)} — ${fmtSets(last.ex!)}` : 'No sessions yet'}
+        {alsoIn.length ? ` · also in ${alsoIn.join(', ')}` : ''}
+      </div>
+      {pts.length > 0 && (
+        <div style={{ width: '100%', height: 120, marginTop: 4 }}>
           <ResponsiveContainer>
-            <LineChart data={pts} margin={{ top: 10, right: 12, bottom: 0, left: -12 }}>
+            <LineChart data={pts} margin={{ top: 6, right: 12, bottom: 0, left: -12 }}>
               <CartesianGrid stroke={c.grid} vertical={false} />
-              <XAxis dataKey="t" type="number" scale="time" domain={pts.length === 1 ? [pts[0].t - 3 * 864e5, pts[0].t + 3 * 864e5] : ['dataMin', 'dataMax']} tickFormatter={tickDate} tick={{ fill: c.axis, fontSize: 11 }} stroke={c.grid} minTickGap={24} />
-              <YAxis domain={['auto', 'auto']} tick={{ fill: c.axis, fontSize: 11 }} stroke={c.grid} width={44} />
-              <Tooltip labelFormatter={(t) => tickDate(Number(t))} formatter={(v) => [v, scoreLabel(kind)]} contentStyle={{ background: c.surface, border: `1px solid ${c.grid}`, borderRadius: 8, color: c.text }} />
+              <XAxis dataKey="t" type="number" scale="time" domain={pts.length === 1 ? [pts[0].t - 3 * 864e5, pts[0].t + 3 * 864e5] : ['dataMin', 'dataMax']} tickFormatter={tickDate} tick={{ fill: c.axis, fontSize: 10 }} stroke={c.grid} minTickGap={24} />
+              <YAxis domain={['auto', 'auto']} allowDecimals={false} tick={{ fill: c.axis, fontSize: 10 }} stroke={c.grid} width={40} />
+              <Tooltip labelFormatter={(t) => tickDate(Number(t))} formatter={(v) => [`${v} ${unit}`, scoreLabel(kind)]} contentStyle={{ background: c.surface, border: `1px solid ${c.grid}`, borderRadius: 8, color: c.text }} />
               <Line type="linear" dataKey="value" stroke={c.series} strokeWidth={2} dot={{ r: 4, fill: c.series, stroke: c.surface, strokeWidth: 2 }} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
       )}
-      {sessions.length > 0 && (
-        <ul className="list small">
-          {sessions.slice(0, 8).map((s, i) => (
-            <li key={s.date + i} className="spread"><span>{fmtShort(s.date)}</span><span>{fmtSets(s.ex!)}</span></li>
-          ))}
-        </ul>
-      )}
-    </Card>
+    </div>
   );
+}
+
+/** Round Y-axis ticks (at most 6) that cover lo..hi, so labels stay short and are not cut off. */
+export function axisTicks(lo: number, hi: number): number[] {
+  const step = [0.25, 0.5, 1, 2, 5, 10, 20].find((st) => Math.ceil(hi / st) - Math.floor(lo / st) <= 5) ?? 50;
+  const out: number[] = [];
+  for (let v = Math.floor(lo / step) * step; v <= Math.ceil(hi / step) * step + 1e-9; v += step) out.push(Math.round(v * 100) / 100);
+  return out;
 }

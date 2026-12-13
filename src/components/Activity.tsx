@@ -10,13 +10,13 @@ import { DayChecklist } from './DayChecklist';
 type View = 'log' | 'history';
 
 export function Activity() {
-  const [view, setView] = useState<View>('log');
+  const [view, setView] = useState<View>('history');
   return (
     <div className="page">
       <h1 className="page-title">Activity</h1>
       <Segmented label="Activity view" value={view} onChange={setView} options={[
-        { value: 'log', label: 'Log' },
         { value: 'history', label: 'History' },
+        { value: 'log', label: 'Log' },
       ]} />
       {view === 'log' && <DayLog />}
       {view === 'history' && <History />}

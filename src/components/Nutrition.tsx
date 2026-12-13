@@ -14,13 +14,13 @@ import { DailyNutrition } from './DailyNutrition';
 type View = 'log' | 'history';
 
 export function Nutrition() {
-  const [view, setView] = useState<View>('log');
+  const [view, setView] = useState<View>('history');
   return (
     <div className="page">
       <h1 className="page-title">Nutrition</h1>
       <Segmented label="Nutrition view" value={view} onChange={setView} options={[
-        { value: 'log', label: 'Log' },
         { value: 'history', label: 'History' },
+        { value: 'log', label: 'Log' },
       ]} />
       {view === 'log' && <MealLog />}
       {view === 'history' && <History />}
