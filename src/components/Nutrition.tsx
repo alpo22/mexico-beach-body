@@ -10,7 +10,6 @@ import type { ISODate, Nutrients } from '../types';
 import { MEAL_CATEGORIES, NUTRIENT_KEYS } from '../types';
 import { Card, LightDot, RatingBadge, Segmented } from './ui';
 import { DailyNutrition } from './DailyNutrition';
-import { BackupReminder } from './Dashboard';
 
 type View = 'log' | 'history' | 'presets';
 
@@ -84,7 +83,6 @@ function MealLog() {
           </Card>
         );
       })}
-      <BackupReminder />
     </>
   );
 }

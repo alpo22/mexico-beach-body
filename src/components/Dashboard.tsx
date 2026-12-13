@@ -1,6 +1,6 @@
 import { useStore } from '../store';
 import { useGoTab, useOpenSheet } from '../sheets';
-import { fmtLong, programPosition, daysBetween } from '../lib/dates';
+import { fmtLong, programPosition } from '../lib/dates';
 import { latestValue, startValue } from '../lib/measurements';
 import { fmtNum } from '../lib/nutrition';
 import type { MealCategory } from '../types';
@@ -15,24 +15,6 @@ export function guessCategory(hour = new Date().getHours()): MealCategory {
   if (hour < 17) return 'afternoonSnack';
   if (hour < 20) return 'dinner';
   return 'eveningSnack';
-}
-
-export function BackupReminder() {
-  const { data, now } = useStore();
-  const goTab = useGoTab();
-  const hasData = data.meals.length + data.measurements.length + data.walks.length + data.workoutLogs.length > 0;
-  const last = data.lastExportAt ? data.lastExportAt.slice(0, 10) : null;
-  const stale = !last || daysBetween(last, now) >= 7;
-  if (!hasData || !stale) return null;
-  return (
-    <div className="banner banner-warn">
-      <span aria-hidden="true">💾</span>
-      <span className="grow small">
-        Your data is stored only on this phone. {last ? `Last backup ${daysBetween(last, now)} days ago.` : 'You have no backup yet.'}
-      </span>
-      <button type="button" className="btn-ghost btn-sm" onClick={() => goTab('settings')}>Back up</button>
-    </div>
-  );
 }
 
 export function Dashboard() {
@@ -63,8 +45,6 @@ export function Dashboard() {
               : `Program starts in ${pos.daysUntilStart} ${pos.daysUntilStart === 1 ? 'day' : 'days'}`}
         </div>
       </header>
-
-      <BackupReminder />
 
       <div className="stats">
         <button type="button" className="stat" onClick={() => open({ type: 'measure', date: now })}>
