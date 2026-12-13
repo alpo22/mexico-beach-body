@@ -7,6 +7,7 @@ import type { MealCategory } from '../types';
 import { Card, Delta } from './ui';
 import { DayChecklist } from './DayChecklist';
 import { DailyNutrition } from './DailyNutrition';
+import { inDemo } from '../lib/demo';
 
 export function guessCategory(hour = new Date().getHours()): MealCategory {
   if (hour < 10) return 'breakfast';
@@ -31,6 +32,12 @@ export function Dashboard() {
 
   return (
     <div className="page">
+      {inDemo() && (
+        <div className="banner banner-warn">
+          <span className="grow small"><strong>Demo data.</strong> Nothing you log now is kept.</span>
+          <button type="button" className="btn-ghost btn-sm" onClick={() => goTab('settings')}>Exit demo</button>
+        </div>
+      )}
       <header className="page-title">
         <div className="small muted">{fmtLong(now)}</div>
         <div className="hero">

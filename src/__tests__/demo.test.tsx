@@ -1,0 +1,60 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { App } from '../App';
+import { StoreProvider } from '../store';
+import { defaultData } from '../defaults';
+import { DEMO_BACKUP_KEY, demoData } from '../lib/demo';
+import { STORAGE_KEY } from '../lib/storage';
+import { programStats } from '../lib/activities';
+import { addDays, programPosition, today } from '../lib/dates';
+
+beforeEach(() => {
+  localStorage.clear();
+  window.location.hash = '';
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('demo data', () => {
+  it('makes two realistic weeks ending today', () => {
+    const d = demoData();
+    const now = today();
+    expect(d.profile.startDate).toBe(addDays(now, -13));
+    expect(programPosition(d.profile.startDate, d.profile.endDate, now).week).toBe(2);
+    expect(d.meals.some((m) => m.date === now)).toBe(true);
+    expect(d.meals.every((m) => m.date <= now)).toBe(true);
+    expect(d.measurements.length).toBeGreaterThanOrEqual(5);
+    expect(d.workoutLogs.length).toBeGreaterThanOrEqual(4);
+    const st = programStats(d, now);
+    expect(st.overall.completed).toBeGreaterThan(20);
+    expect(st.overall.missed).toBeGreaterThan(0);
+    expect(st.adherencePct).toBeGreaterThan(70);
+  });
+
+  it('loads from Settings and restores your own data on exit', async () => {
+    const u = userEvent.setup();
+    const mine = { ...defaultData(), onboarded: true };
+    mine.walks.push({ id: 'real', date: today(), km: 4.2 });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(mine));
+    render(<StoreProvider><App /></StoreProvider>);
+
+    await u.click(screen.getByRole('button', { name: 'Settings' }));
+    await u.click(screen.getByRole('button', { name: 'Load demo data' }));
+    expect(localStorage.getItem(DEMO_BACKUP_KEY)).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).meals.length).toBeGreaterThan(50);
+
+    await u.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByText('Demo data.')).toBeTruthy();
+
+    await u.click(screen.getByRole('button', { name: 'Exit demo' }));
+    await u.click(screen.getByRole('button', { name: 'Exit demo and restore my data' }));
+    const back = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(back.walks).toEqual(mine.walks);
+    expect(back.meals).toEqual([]);
+    expect(localStorage.getItem(DEMO_BACKUP_KEY)).toBeNull();
+  });
+});

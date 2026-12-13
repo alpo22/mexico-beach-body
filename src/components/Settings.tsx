@@ -1,7 +1,8 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store';
 import { defaultData } from '../defaults';
-import { exportJSON, parseImport } from '../lib/storage';
+import { exportJSON, normalize, parseImport } from '../lib/storage';
+import { DEMO_BACKUP_KEY, demoData, inDemo } from '../lib/demo';
 import { programPosition } from '../lib/dates';
 import { CATEGORY_LABELS, NUTRIENT_LABELS, NUTRIENT_UNITS, MINIMUM_NUTRIENTS } from '../lib/nutrition';
 import { fmtHeight } from '../lib/measurements';
@@ -15,6 +16,7 @@ export function Settings() {
     <div className="page">
       <h1 className="page-title">Settings</h1>
       <DataCard />
+      <DemoCard />
       <ProfileCard />
       <StartCard />
       <DailyCard />
@@ -208,6 +210,7 @@ function DataCard() {
     if (fileRef.current) fileRef.current.value = '';
     if (!res.ok) return setMsg({ ok: false, text: res.error });
     if (!window.confirm(`Import ${res.summary}?\n\nThis REPLACES all data on this phone. Export a backup first if you are not sure.`)) return;
+    localStorage.removeItem(DEMO_BACKUP_KEY);
     replace(res.data);
     setMsg({ ok: true, text: `Imported ${res.summary}.` });
   };
@@ -229,6 +232,45 @@ function DataCard() {
   );
 }
 
+function DemoCard() {
+  const { data, replace } = useStore();
+  const demo = inDemo();
+  const load = () => {
+    if (!window.confirm('Show 2 weeks of demo data?\n\nYour own data is kept in a safe copy. Tap "Exit demo" to get it back. Do not log real data while the demo is on: it is lost when you exit.')) return;
+    try {
+      localStorage.setItem(DEMO_BACKUP_KEY, JSON.stringify(data));
+    } catch {
+      window.alert('Could not keep a copy of your data, so the demo was not loaded.');
+      return;
+    }
+    replace(demoData());
+  };
+  const exit = () => {
+    const saved = localStorage.getItem(DEMO_BACKUP_KEY);
+    let restored = defaultData();
+    try {
+      if (saved) restored = normalize(JSON.parse(saved));
+    } catch { /* unreadable copy: start fresh */ }
+    localStorage.removeItem(DEMO_BACKUP_KEY);
+    replace(restored);
+  };
+  return (
+    <Card title="Demo data">
+      {demo ? (
+        <>
+          <p className="small">The demo is on. Your own data is kept in a safe copy.</p>
+          <button type="button" className="btn btn-block" onClick={exit}>Exit demo and restore my data</button>
+        </>
+      ) : (
+        <>
+          <p className="small muted">See how the app looks after 2 weeks: meals, walks, workouts, weigh-ins and charts. You can return to your own data at any time.</p>
+          <button type="button" className="btn-soft btn-block" onClick={load}>Load demo data</button>
+        </>
+      )}
+    </Card>
+  );
+}
+
 function ResetCard() {
   const { data, replace } = useStore();
   const clearLogs = () => {
@@ -238,6 +280,7 @@ function ResetCard() {
   const factory = () => {
     if (!window.confirm('Erase EVERYTHING and go back to the original setup?\n\nThis cannot be undone.')) return;
     if (!window.confirm('Are you sure? All your data on this phone will be deleted.')) return;
+    localStorage.removeItem(DEMO_BACKUP_KEY);
     replace(defaultData());
   };
   return (
