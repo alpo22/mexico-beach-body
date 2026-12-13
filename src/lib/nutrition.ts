@@ -155,7 +155,10 @@ export function rateDay(totals: Nutrients, mealCount: number, s: Settings): Rati
     if (pct > t.dailyHighPct) reasons.push({ level: 'red', issue: k, text: `Daily ${k} too high` });
     else if (pct > t.dailyOverPct) reasons.push({ level: 'yellow', issue: k, text: `${cap(k)} above target` });
   }
+  // Same rule as the protein cell in the history table.
   if (s.daily.protein > 0 && totals.protein < (s.daily.protein * t.lowProteinPct) / 100) {
+    reasons.push({ level: 'red', issue: 'protein', text: 'Protein far below target' });
+  } else if (s.daily.protein > 0 && totals.protein < s.daily.protein) {
     reasons.push({ level: 'yellow', issue: 'protein', text: 'Protein below target' });
   }
   if (reasons.length === 0) return { level: 'green', reasons: [{ level: 'green', issue: 'ok', text: 'Daily nutrition on target' }] };

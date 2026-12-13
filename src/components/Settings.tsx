@@ -156,7 +156,7 @@ function ThresholdsCard() {
   const rows: { k: keyof Thresholds; label: string; help: string }[] = [
     { k: 'approachPct', label: 'Meal "approaching limit" from', help: 'Yellow when calories, fat or sodium reach this % of the meal limit.' },
     { k: 'highPct', label: 'Meal "high" above', help: 'Red when calories, fat or sodium go above this % of the meal limit. Between 100% and this value is yellow.' },
-    { k: 'lowProteinPct', label: 'Low protein below', help: 'Yellow when protein is below this % of the target (meal and day).' },
+    { k: 'lowProteinPct', label: 'Low protein below', help: 'Meal: yellow when protein is below this % of the meal target. Day: yellow below 100% of the daily target, red below this %.' },
     { k: 'dailyOverPct', label: 'Day "above target" from', help: 'Daily yellow above this % of a daily limit.' },
     { k: 'dailyHighPct', label: 'Day "too high" above', help: 'Daily red above this % of a daily limit.' },
   ];

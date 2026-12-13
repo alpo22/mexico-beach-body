@@ -92,7 +92,6 @@ const SHORT: Record<keyof Nutrients, string> = { calories: 'kcal', protein: 'Pro
 
 function History() {
   const { data, now } = useStore();
-  const open = useOpenSheet();
   const s = data.settings;
   const { startDate, endDate } = data.profile;
   const last = now < endDate ? now : endDate;
@@ -117,6 +116,9 @@ function History() {
         <span><LightDot level="red" /> Well off</span>
         <span><LightDot level="none" /> No meals</span>
       </div>
+      <p className="small muted" style={{ marginTop: 0 }}>
+        The dot after each day is the <strong>day rating</strong>: the worst of calories, protein, fat and sodium.
+      </p>
       <div className="table-wrap">
         <table className="data">
           <thead>
@@ -140,11 +142,7 @@ function History() {
               const r = rateDay(t, count, s);
               return (
                 <tr key={d}>
-                  <th scope="row" style={{ textAlign: 'left' }}>
-                    <button type="button" className="btn-ghost btn-sm" style={{ padding: 0, minHeight: 28, fontWeight: 600 }} onClick={() => open({ type: 'mealAdd', date: d, category: 'dinner' })} title="Add a meal to this day">
-                      {fmtWeekdayShort(d)} {fmtShort(d)}
-                    </button>
-                  </th>
+                  <th scope="row" style={{ textAlign: 'left' }}>{fmtWeekdayShort(d)} {fmtShort(d)}</th>
                   <td title={r.reasons.map((x) => x.text).join(', ')}><LightDot level={r.level} /></td>
                   {NUTRIENT_KEYS.map((k) => {
                     if (count === 0) return <td key={k} className="cell-none">—</td>;

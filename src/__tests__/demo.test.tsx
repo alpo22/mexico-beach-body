@@ -8,6 +8,8 @@ import { DEMO_BACKUP_KEY, demoData } from '../lib/demo';
 import { STORAGE_KEY } from '../lib/storage';
 import { programStats } from '../lib/activities';
 import { addDays, programPosition, today } from '../lib/dates';
+import { cellLevel, dayMeals, dayTotals, rateDay } from '../lib/nutrition';
+import { NUTRIENT_KEYS } from '../types';
 
 beforeEach(() => {
   localStorage.clear();
@@ -33,6 +35,17 @@ describe('demo data', () => {
     expect(st.overall.completed).toBeGreaterThan(20);
     expect(st.overall.missed).toBeGreaterThan(0);
     expect(st.adherencePct).toBeGreaterThan(70);
+  });
+
+  it('shows every colour in the nutrition history', () => {
+    const d = demoData();
+    const days = [...new Set(d.meals.map((m) => m.date))].filter((x) => x < today());
+    const dayLevels = new Set(days.map((x) => rateDay(dayTotals(d.meals, x), dayMeals(d.meals, x).length, d.settings).level));
+    expect([...dayLevels].sort()).toEqual(['green', 'red', 'yellow']);
+    for (const k of NUTRIENT_KEYS) {
+      const cells = new Set(days.map((x) => cellLevel(k, dayTotals(d.meals, x)[k], d.settings)));
+      expect([...cells].sort(), k).toEqual(['green', 'red', 'yellow']);
+    }
   });
 
   it('loads from Settings and restores your own data on exit', async () => {

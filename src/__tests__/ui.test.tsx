@@ -91,7 +91,7 @@ describe('meals', () => {
     await u.click(screen.getByText('Turkey sandwich'));
     expect(stored().meals).toHaveLength(1);
     // Day rating on the dashboard.
-    expect(screen.getByText('Protein below target')).toBeTruthy();
+    expect(screen.getByText('Protein far below target')).toBeTruthy();
 
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
     const item = screen.getByText('Turkey sandwich').closest('button')!;

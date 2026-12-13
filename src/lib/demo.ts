@@ -26,19 +26,33 @@ const n = (calories: number, protein: number, carbs: number, fat: number, fibre:
   calories, protein, carbs, fat, fibre, sugar, sodium,
 });
 
-const DINNERS: [string, Nutrients][] = [
-  ['Grilled chicken, rice and broccoli', n(610, 52, 62, 14, 6, 4, 540)],
-  ['Salmon, potatoes and salad', n(680, 44, 48, 30, 6, 5, 620)],
-  ['Beef chili', n(590, 41, 45, 22, 12, 9, 1180)],
-  ['Turkey tacos (3)', n(640, 38, 54, 27, 7, 5, 960)],
-  ['Pizza, 3 slices', n(860, 36, 96, 34, 5, 10, 1890)],
-  ['Shrimp stir-fry with noodles', n(560, 39, 66, 13, 5, 12, 1350)],
-  ['Pork tenderloin and roasted veg', n(520, 46, 34, 18, 7, 9, 480)],
+/**
+ * Whole-day totals, chosen so the history table shows every colour.
+ * Daily targets: kcal ≤1950, protein ≥160, carbs ≤190, fat ≤63, fibre ≥30, sugar ≤40, sodium ≤1500.
+ */
+const DAY_PROFILES: { label: string; total: Nutrients; treat?: boolean }[] = [
+  { label: 'all green', total: n(1850, 170, 172, 58, 32, 35, 1350) },
+  { label: 'slightly over', total: n(2010, 150, 199, 62, 28, 43, 1580) },
+  { label: 'salty', total: n(1900, 165, 185, 60, 31, 38, 2300) },
+  { label: 'all green', total: n(1720, 163, 160, 52, 35, 28, 1220) },
+  { label: 'low protein', total: n(1800, 138, 180, 55, 30, 31, 1420) },
+  { label: 'pizza night', total: n(2420, 140, 262, 96, 22, 52, 2150), treat: true },
+  { label: 'all green', total: n(1880, 172, 178, 60, 33, 36, 1440) },
+  { label: 'slightly over', total: n(1990, 158, 194, 66, 29, 41, 1610) },
+  { label: 'very low protein', total: n(1650, 105, 182, 54, 26, 39, 1300) },
+  { label: 'salty', total: n(1940, 161, 187, 61, 30, 37, 1980) },
+  { label: 'all green', total: n(1790, 166, 168, 55, 31, 33, 1290) },
+  { label: 'over on fat', total: n(2080, 152, 176, 78, 30, 34, 1490) },
+  { label: 'all green', total: n(1860, 168, 175, 57, 34, 30, 1380) },
 ];
 
-const TREATS: [string, Nutrients][] = [
-  ['Chocolate chip cookie', n(220, 2, 30, 11, 1, 18, 160)],
-  ['Glazed donut', n(260, 4, 31, 14, 1, 15, 230)],
+/** How a day is split over the meals, with names to rotate through. */
+const MEAL_PLAN: { category: MealCategory; share: number; names: string[] }[] = [
+  { category: 'breakfast', share: 0.24, names: ['Greek yogurt bowl', 'Eggs and toast', 'Smoothie and toast', 'Protein oats'] },
+  { category: 'morningSnack', share: 0.1, names: ['CLIF Builder bar', 'Pure Protein bar', 'Protein shake'] },
+  { category: 'lunch', share: 0.26, names: ['Turkey sandwich', 'Chicken wrap', 'Tuna salad bowl', 'Leftover chili'] },
+  { category: 'afternoonSnack', share: 0.1, names: ['Apple and almonds', 'Cottage cheese and berries', 'Beef jerky and an orange'] },
+  { category: 'dinner', share: 0.3, names: ['Grilled chicken, rice and broccoli', 'Salmon, potatoes and salad', 'Beef chili', 'Turkey tacos (3)', 'Shrimp stir-fry', 'Pork tenderloin and veg'] },
 ];
 
 const START_WEIGHTS: Record<string, number> = {
@@ -61,15 +75,8 @@ export function demoData(): AppData {
 
   let id = 0;
   const uid = () => `demo${++id}`;
-  const preset = (pid: string) => d.presets.find((p) => p.id === pid)!;
   const addMeal = (date: string, category: MealCategory, name: string, components: FoodComponent[], extra: Partial<MealEntry> = {}) =>
     d.meals.push({ id: uid(), date, category, name, components: structuredClone(components), servings: 1, treat: false, ...extra });
-  const addPreset = (date: string, pid: string, change?: (c: FoodComponent[]) => void) => {
-    const p = preset(pid);
-    const comps = structuredClone(p.components);
-    change?.(comps);
-    addMeal(date, p.category, p.name, comps, { presetId: p.id });
-  };
   const custom = (name: string, nutrients: Nutrients): FoodComponent[] => [
     { id: uid(), name, baseAmount: 1, amount: 1, unit: 'serving', nutrients, estimated: true },
   ];
@@ -80,20 +87,17 @@ export function demoData(): AppData {
   days.forEach((date, i) => {
     const isToday = date === now;
 
-    // ----- Meals -----
-    addPreset(date, ['p-yogurt', 'p-eggs', 'p-smoothie'][i % 3]);
-    if (r() < 0.6) addPreset(date, r() < 0.5 ? 'p-clif' : 'p-pure');
-    addPreset(date, 'p-turkey');
-    if (!isToday) {
-      // From week 2, a smaller almond serving.
-      if (r() < 0.7) addPreset(date, 'p-apple', (c) => { if (i >= 7) c[1].amount = 0.25; });
-      const [dn, dv] = DINNERS[i % DINNERS.length];
-      addMeal(date, 'dinner', dn, custom(dn, dv));
-      if (r() < 0.4) addPreset(date, 'p-cheerios');
-      if (i % 5 === 2) {
-        const [tn, tv] = TREATS[i % 2];
-        addMeal(date, 'eveningSnack', tn, custom(tn, tv), { treat: true });
-      }
+    // ----- Meals: each day follows one profile. Today has only breakfast and lunch so far. -----
+    const profile = DAY_PROFILES[i % DAY_PROFILES.length];
+    for (const [mi, m] of MEAL_PLAN.entries()) {
+      if (isToday && m.category !== 'breakfast' && m.category !== 'lunch') continue;
+      const part = Object.fromEntries(
+        Object.entries(profile.total).map(([k, v]) => [k, Math.round(v * m.share * 10) / 10]),
+      ) as unknown as Nutrients;
+      const pizza = profile.treat && m.category === 'dinner';
+      const donut = profile.treat && m.category === 'afternoonSnack';
+      const name = pizza ? 'Pizza, 3 slices' : donut ? 'Glazed donut' : m.names[(i + mi) % m.names.length];
+      addMeal(date, m.category, name, custom(name, part), { treat: donut });
     }
 
     // ----- Walks -----

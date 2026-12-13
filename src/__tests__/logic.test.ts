@@ -120,8 +120,17 @@ describe('daily rating', () => {
     const totals = dayTotals(meals, '2026-12-14');
     const r = rateDay(totals, meals.length, d.settings);
     expect(r.level).toBe('red');
-    expect(r.reasons.map((x) => x.text)).toEqual(expect.arrayContaining(['Daily sodium too high', 'Protein below target']));
+    expect(r.reasons.map((x) => x.text)).toEqual(expect.arrayContaining(['Daily sodium too high', 'Protein far below target']));
   });
+  it('rates protein the same way as the history cells', () => {
+    const base = { calories: 1900, protein: 160, carbs: 180, fat: 60, fibre: 30, sugar: 30, sodium: 1400 };
+    expect(rateDay(base, 4, d.settings).level).toBe('green');
+    expect(rateDay({ ...base, protein: 140 }, 4, d.settings).reasons[0]).toMatchObject({ level: 'yellow', text: 'Protein below target' });
+    expect(rateDay({ ...base, protein: 120 }, 4, d.settings).reasons[0]).toMatchObject({ level: 'red', text: 'Protein far below target' });
+    expect(cellLevel('protein', 140, d.settings)).toBe('yellow');
+    expect(cellLevel('protein', 120, d.settings)).toBe('red');
+  });
+
   it('is green when on target', () => {
     const totals = { calories: 1900, protein: 165, carbs: 180, fat: 60, fibre: 30, sugar: 30, sodium: 1400 };
     expect(rateDay(totals, 4, d.settings).reasons[0].text).toBe('Daily nutrition on target');
