@@ -1,12 +1,12 @@
 import { useStore } from '../store';
 import { useOpenSheet } from '../sheets';
 import {
-  CATEGORY_LABELS, dayMeals, dayPace, dayTotals, fmtNum, fmtNutrient, mealNutrients, MINIMUM_NUTRIENTS, NUTRIENT_LABELS, rateDay, rateMealEntry,
+  CATEGORY_LABELS, dayMeals, LEVEL_LABEL, dayPace, dayTotals, fmtNum, fmtNutrient, mealNutrients, MINIMUM_NUTRIENTS, NUTRIENT_LABELS, rateDay, rateMealEntry,
   type Rating, type Reason,
 } from '../lib/nutrition';
 import type { ISODate, Nutrients } from '../types';
 import { MEAL_CATEGORIES } from '../types';
-import { LightDot, ProgressBar, RatingBadge } from './ui';
+import { LightDot, ProgressBar } from './ui';
 
 const KEYS: (keyof Nutrients)[] = ['calories', 'protein', 'carbs', 'fat', 'sodium'];
 
@@ -52,7 +52,7 @@ export function TodayNutrition({ date, finished = false }: { date: ISODate; fini
 
       <div>
         <span className="small muted">{outlook ? 'Day outlook: ' : 'Day rating: '}</span>
-        <RatingBadge rating={rating} />
+        <LightDot level={rating.level} /> <span className="small">{LEVEL_LABEL[rating.level]}</span>
       </div>
 
       {meals.length > 0 && (
@@ -63,10 +63,7 @@ export function TodayNutrition({ date, finished = false }: { date: ISODate; fini
             return (
               <div key={k}>
                 <div className="spread small">
-                  <span>
-                    {NUTRIENT_LABELS[k]}
-                    <span className={`pace-tag reason-${p.level}`}>{p.text}</span>
-                  </span>
+                  <span>{NUTRIENT_LABELS[k]}</span>
                   <span className="nowrap">
                     <strong>{fmtNutrient(k, p.eaten)}</strong>
                     <span className="muted"> / {fmtNutrient(k, p.target)}{isMin ? ' min' : ''}</span>
