@@ -198,6 +198,12 @@ describe('on track for today (pace)', () => {
     expect(p.items.protein.text).toBe('On target');
     expect(p.items.sodium.left).toBe('300 mg left');
   });
+  it('says how much a nutrient is over its target', () => {
+    const p = dayPace([custom('breakfast', { calories: 2100, protein: 180, sodium: 1800 })], '2026-12-14', s);
+    expect(p.items.calories.left).toBe('8% over (150 kcal)');
+    expect(p.items.sodium.left).toBe('20% over (300 mg)');
+    expect(p.items.protein.left).toBe('Reached · 13% over (20 g)');
+  });
 });
 
 describe('ChatGPT reply parsing', () => {

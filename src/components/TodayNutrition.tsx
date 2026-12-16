@@ -71,7 +71,7 @@ export function TodayNutrition({ date, finished = false }: { date: ISODate; fini
                 </div>
                 <ProgressBar value={p.eaten} max={p.target} marker={pace.done ? undefined : p.expected} label={NUTRIENT_LABELS[k]} />
                 <div className="tiny muted spread">
-                  <span>{p.left}</span>
+                  {p.eaten > p.target ? <strong>{p.left}</strong> : <span>{p.left}</span>}
                   {!pace.done && <span>Projected: {fmtNutrient(k, p.projected)}</span>}
                 </div>
               </div>
