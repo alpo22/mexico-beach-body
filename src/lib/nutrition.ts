@@ -266,7 +266,7 @@ export interface PaceItem {
   projected: number; // eaten + a normal share for each meal still to come
   level: Light; // colour of the projected end of day
   text: string;
-  left: string; // e.g. '650 kcal left', '20 g to go', '120 mg over'
+  left: string; // e.g. '650 kcal left', '20 g to go', '8% over (120 mg)', 'Reached · 10% over (15 g)'
 }
 
 export interface Pace {
@@ -300,9 +300,12 @@ export function dayPace(meals: MealEntry[], date: ISODate, s: Settings, finished
       : { green: done ? 'On target' : 'On track', yellow: done ? 'Slightly over' : 'Over pace', red: done ? 'Over' : 'Heading over', none: '' };
     const diff = target - eaten[k];
     const unit = NUTRIENT_UNITS[k];
+    // Over the target: lead with the percentage, then the amount, e.g. '8% over (150 kcal)'.
+    const overPct = target > 0 ? Math.max(1, Math.round((-diff / target) * 100)) : 0;
+    const over = target > 0 ? `${overPct}% over (${fmtNum(-diff)} ${unit})` : `${fmtNum(-diff)} ${unit} over`;
     const left = isMin
-      ? diff > 0 ? `${fmtNum(diff)} ${unit} to go` : 'Reached'
-      : diff >= 0 ? `${fmtNum(diff)} ${unit} left` : `${fmtNum(-diff)} ${unit} over`;
+      ? diff > 0 ? `${fmtNum(diff)} ${unit} to go` : diff < 0 ? `Reached · ${over}` : 'Reached'
+      : diff >= 0 ? `${fmtNum(diff)} ${unit} left` : over;
     items[k] = { eaten: eaten[k], target, expected, projected, level, text: words[level], left };
   }
   return { logged, remaining, done, items };
