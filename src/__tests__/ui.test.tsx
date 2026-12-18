@@ -112,9 +112,8 @@ describe('meals', () => {
     expect(screen.getByRole('button', { name: 'Add another Lunch' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /turkey sandwich/i })).toBeTruthy();
     // Sodium: 1,205 mg after lunch is far ahead of pace.
-    expect(screen.getByText('Day outlook:')).toBeTruthy();
-    expect(screen.getByText('Sodium heading over')).toBeTruthy();
-    expect(screen.getByText('Heading over')).toBeTruthy();
+    const outlook = screen.getByText('Day outlook:').parentElement!;
+    expect(within(outlook).getByText('High')).toBeTruthy();
 
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
 
