@@ -55,6 +55,24 @@ describe('first run', () => {
 });
 
 describe('dashboard', () => {
+  it('moves between days and back to today', async () => {
+    const u = userEvent.setup();
+    const d = ready();
+    const yesterday = addDays(today(), -1);
+    d.meals.push({ id: 'y', date: yesterday, category: 'lunch', name: 'Yesterday lunch', components: [], servings: 1, treat: false });
+    renderApp(d);
+    expect(screen.getByText("Today's nutrition")).toBeTruthy();
+    expect(screen.queryByText('Yesterday lunch')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to today' })).toBeNull();
+    await u.click(screen.getByRole('button', { name: 'Show previous day' }));
+    expect(screen.getByText('Yesterday lunch')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Nutrition' })).toBeTruthy();
+    await u.click(screen.getByRole('button', { name: 'Back to today' }));
+    expect(screen.queryByText('Yesterday lunch')).toBeNull();
+    await u.click(screen.getByRole('button', { name: 'Show next day' }));
+    expect(screen.getByRole('button', { name: 'Back to today' })).toBeTruthy();
+  });
+
   it('checks off a walk with one tap and totals the distance', async () => {
     const u = userEvent.setup();
     renderApp(ready());
