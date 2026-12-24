@@ -37,6 +37,23 @@ describe('demo data', () => {
     expect(st.adherencePct).toBeGreaterThan(70);
   });
 
+  it('has a missed workout on every weekday', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (let day = 1; day <= 7; day++) {
+        vi.setSystemTime(new Date(2026, 5, day, 12));
+        const d = demoData();
+        const st = programStats(d, today());
+        expect(st.workouts.missed, today()).toBe(1);
+        expect(d.workoutLogs.length, today()).toBeGreaterThanOrEqual(4);
+        expect(st.overall.completed, today()).toBeGreaterThan(20);
+        expect(st.adherencePct, today()).toBeGreaterThan(70);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows every colour in the nutrition history', () => {
     const d = demoData();
     const days = [...new Set(d.meals.map((m) => m.date))].filter((x) => x < today());

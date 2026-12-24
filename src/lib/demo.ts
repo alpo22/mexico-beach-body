@@ -83,6 +83,7 @@ export function demoData(): AppData {
 
   const sessions: Record<string, number> = {};
   const days = dateRange(start, now);
+  let skippedWorkout = false;
 
   days.forEach((date, i) => {
     const isToday = date === now;
@@ -124,7 +125,10 @@ export function demoData(): AppData {
 
     // ----- Workouts -----
     const w = acts.find((a) => a.kind === 'workout');
-    if (w && !isToday && !(i === 9)) { // one missed session
+    // One missed session: the first workout from day 10 on, whatever the weekday.
+    const skip = !!w && !isToday && i >= 9 && !skippedWorkout;
+    if (skip) skippedWorkout = true;
+    if (w && !isToday && !skip) {
       const tpl = d.workouts.find((x) => x.id === w.workoutId)!;
       const exercises: ExerciseLog[] = tpl.exercises.map((e) => {
         const count = (sessions[e.key] = (sessions[e.key] ?? 0) + 1);
