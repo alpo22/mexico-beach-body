@@ -5,7 +5,7 @@ import { App } from '../App';
 import { StoreProvider } from '../store';
 import { defaultData } from '../defaults';
 import { exportJSON, STORAGE_KEY } from '../lib/storage';
-import { addDays, fmtShort, today } from '../lib/dates';
+import { addDays, fmtShort, today, weekday } from '../lib/dates';
 import type { AppData } from '../types';
 
 const stored = (): AppData => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
@@ -273,10 +273,35 @@ describe('activity', () => {
     const row = within(table).getByText(new RegExp(fmtShort(yesterday))).closest('tr')!;
     expect(within(row).getByText('183.4').className).toBe('cell-green');
     const [walkCell, kmCell] = within(row).getAllByText('2.4');
-    expect(walkCell.className).toBe('cell-green');
+    expect(walkCell.className).toBe('cell-yellow'); // 2.4 of 2.5 km, half the daily target
     expect(kmCell.className).toBe('cell-red'); // 2.4 of 5 km
     expect(within(row).getByText('A').className).toBe('cell-green');
     expect(within(row).getByText('missed').className).toBe('cell-red'); // evening walk
+  });
+
+  it('colours each walk by its share of the daily target', async () => {
+    const u = userEvent.setup();
+    const d = ready();
+    const day = (n: number) => addDays(today(), -n);
+    d.profile.startDate = day(4);
+    for (let i = 0; i < 7; i++) d.schedule[i] = { walks: ['Morning walk', 'Evening walk'], workoutId: null, measure: false };
+    d.schedule[weekday(day(3))].walks = ['Walk'];
+    d.walks.push(
+      { id: 'a', date: day(1), km: 2.5, slot: 'walk:0' },
+      { id: 'b', date: day(1), km: 2, slot: 'walk:1' },
+      { id: 'c', date: day(2), km: 1.9, slot: 'walk:0' },
+      { id: 'e', date: day(3), km: 2.5, slot: 'walk:0' },
+    );
+    d.statusOverrides[day(2)] = { 'walk:1': 'completed' };
+    renderApp(d);
+    await u.click(screen.getByRole('button', { name: 'Activity' }));
+    const cells = (date: string) => {
+      const row = within(screen.getByRole('table')).getByText(new RegExp(fmtShort(date))).closest('tr')!;
+      return [2, 4].map((i) => row.querySelectorAll('td')[i].className);
+    };
+    expect(cells(day(1))).toEqual(['cell-green', 'cell-yellow']);
+    expect(cells(day(2))).toEqual(['cell-red', 'cell-green']); // second: marked done by hand, no distance
+    expect(cells(day(3))).toEqual(['cell-red', '']); // one walk that day: the full 5 km is its target
   });
 });
 

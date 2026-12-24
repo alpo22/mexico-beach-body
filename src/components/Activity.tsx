@@ -84,6 +84,15 @@ function kmLevel(km: number, target: number): Light {
   return 'red';
 }
 
+/** Cell colour. A recorded walk is rated against its share of the daily km target. */
+function cellLevel(data: AppData, a: Activity, st: ActivityStatus, walkTarget: number): Light {
+  if (a.kind === 'walk' && st === 'completed') {
+    const w = data.walks.find((x) => x.date === a.date && x.slot === a.id);
+    if (w) return kmLevel(w.km, walkTarget);
+  }
+  return STATUS_LEVEL[st];
+}
+
 /** Day dot: share of the day's activities done. */
 function dayLevel(done: number, missed: number): Light {
   const due = done + missed;
@@ -110,6 +119,7 @@ function History() {
   const body = rows.map((d) => {
     const acts = activitiesFor(data, d);
     const km = walkKm(data, d);
+    const walkTarget = target / Math.max(1, acts.filter((x) => x.kind === 'walk').length);
     let done = 0, missed = 0;
     const cells = COLUMNS.map((c) => {
       const a = acts.find((x) => x.id === c.id);
@@ -117,7 +127,7 @@ function History() {
       const st = statusOf(data, a, now);
       if (st === 'completed') { done++; totals[c.id].done++; totals[c.id].due++; }
       if (st === 'missed') { missed++; totals[c.id].due++; }
-      const lv = STATUS_LEVEL[st];
+      const lv = cellLevel(data, a, st, walkTarget);
       return <td key={c.id} className={`cell-${lv}`} title={`${a.label}: ${st}`}>{cellText(data, a, st)}</td>;
     });
     const kmFinal = d < now || km >= target;
@@ -175,7 +185,7 @@ function History() {
         </table>
       </div>
       <p className="tiny muted" style={{ marginTop: 8 }}>
-        Cells show what you did: km walked, the workout, your weight. Blank = not scheduled that day. km: green at the target, yellow from 80%, red below. Scroll sideways to see all columns.
+        Cells show what you did: km walked, the workout, your weight. Blank = not scheduled that day. km: green at the target, yellow from 80%, red below. Each walk's target is the daily target divided by the walks scheduled that day. Scroll sideways to see all columns.
       </p>
     </Card>
   );
