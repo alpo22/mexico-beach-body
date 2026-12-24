@@ -114,6 +114,8 @@ describe('meals', () => {
     // Sodium: 1,205 mg after lunch is far ahead of pace.
     const outlook = screen.getByText('Day outlook:').parentElement!;
     expect(within(outlook).getByText('High')).toBeTruthy();
+    // Sugar has its own row in the outlook, with the daily target.
+    expect(screen.getByText('Sugar').parentElement!.textContent).toContain('/ 40 g');
 
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
 

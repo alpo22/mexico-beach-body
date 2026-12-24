@@ -8,7 +8,7 @@ import type { ISODate, MealCategory, Nutrients } from '../types';
 import { MEAL_CATEGORIES } from '../types';
 import { LightDot, ProgressBar } from './ui';
 
-const KEYS: (keyof Nutrients)[] = ['calories', 'protein', 'carbs', 'fat', 'sodium'];
+const KEYS: (keyof Nutrients)[] = ['calories', 'protein', 'carbs', 'fat', 'sugar', 'sodium'];
 /** Latest first. */
 const SNACKS: MealCategory[] = ['eveningSnack', 'afternoonSnack', 'morningSnack'];
 
