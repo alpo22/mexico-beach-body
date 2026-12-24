@@ -226,12 +226,14 @@ describe('meals', () => {
     expect(stored().presets.find((p) => p.id === 'p-clif')!.name).toBe('CLIF bar');
   });
 
-  it('shows the history table with coloured cells', async () => {
+  it('shows the history table with coloured cells, without today', async () => {
     const u = userEvent.setup();
     const d = ready();
-    d.profile.startDate = today();
+    const yesterday = addDays(today(), -1);
+    d.profile.startDate = yesterday;
     const p = d.presets.find((x) => x.id === 'p-turkey')!;
-    d.meals.push({ id: 'm', date: today(), category: 'lunch', name: p.name, components: p.components, servings: 1, treat: false });
+    const meal = { category: 'lunch' as const, name: p.name, components: p.components, treat: false };
+    d.meals.push({ ...meal, id: 'm', date: yesterday, servings: 1 }, { ...meal, id: 'n', date: today(), servings: 3 });
     renderApp(d);
     await u.click(screen.getByRole('button', { name: 'Nutrition' }));
     await u.click(screen.getByRole('tab', { name: 'Log' }));
@@ -239,6 +241,19 @@ describe('meals', () => {
     const table = screen.getByRole('table');
     expect(table.querySelectorAll('tbody tr').length).toBe(1);
     expect(table.querySelector('.cell-red')).toBeTruthy(); // protein far below 160 g
+    expect(within(table).getByText(new RegExp(fmtShort(yesterday)))).toBeTruthy();
+    expect(within(table).queryByText(new RegExp(fmtShort(today())))).toBeNull();
+    expect(within(table).getAllByText('1/1').length + within(table).getAllByText('0/1').length).toBe(7); // today is not counted
+  });
+
+  it('shows no history table on the first day', async () => {
+    const u = userEvent.setup();
+    const d = ready();
+    d.profile.startDate = today();
+    renderApp(d);
+    await u.click(screen.getByRole('button', { name: 'Nutrition' }));
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText(/No days yet/)).toBeTruthy();
   });
 });
 

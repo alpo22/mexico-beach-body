@@ -92,9 +92,11 @@ function History() {
   const { data, now } = useStore();
   const s = data.settings;
   const { startDate, endDate } = data.profile;
-  const last = now < endDate ? now : endDate;
+  // Today is not complete, so it is not in the table, the averages or the target counts.
+  const yesterday = addDays(now, -1);
+  const last = yesterday < endDate ? yesterday : endDate;
   const days = new Set<ISODate>(startDate <= last ? dateRange(startDate, last) : []);
-  for (const m of data.meals) days.add(m.date);
+  for (const m of data.meals) if (m.date !== now) days.add(m.date);
   const rows = [...days].sort().reverse();
   const logged = rows.filter((d) => dayMeals(data.meals, d).length > 0);
 
@@ -103,7 +105,7 @@ function History() {
   const avg = Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, logged.length ? logged.reduce((sum, d) => sum + dayTotals(data.meals, d)[k], 0) / logged.length : 0]));
 
   if (rows.length === 0) {
-    return <Card><p className="muted">No days yet. The table fills in from {fmtShort(startDate)}.</p></Card>;
+    return <Card><p className="muted">No days yet. The table fills in from {fmtShort(startDate)}. Each day shows here after it ends.</p></Card>;
   }
 
   return (
