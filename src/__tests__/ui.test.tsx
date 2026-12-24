@@ -138,6 +138,23 @@ describe('meals', () => {
     expect(stored().meals).toHaveLength(0);
   });
 
+  it('keeps adding snacks from the dashboard', async () => {
+    const u = userEvent.setup();
+    renderApp(ready());
+    await u.click(screen.getByRole('button', { name: 'Add Afternoon snack' }));
+    await u.click(screen.getByText('Apple and almonds'));
+    for (let i = 0; i < 2; i++) {
+      await u.click(screen.getByRole('button', { name: '+ Add another snack' }));
+      const dialog = screen.getByRole('dialog');
+      // The extra snack joins the last snack logged. The evening snack stays open.
+      expect((within(dialog).getByLabelText('Meal') as HTMLSelectElement).value).toBe('afternoonSnack');
+      await u.click(within(dialog).getByText('Apple and almonds'));
+    }
+    expect(stored().meals.map((m) => m.category)).toEqual(['afternoonSnack', 'afternoonSnack', 'afternoonSnack']);
+    expect(screen.getAllByRole('button', { name: /apple and almonds/i })).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Add Evening snack' })).toBeTruthy();
+  });
+
   it('changes the almond serving with one tap', async () => {
     const u = userEvent.setup();
     renderApp(ready());

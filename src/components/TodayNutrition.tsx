@@ -4,11 +4,13 @@ import {
   CATEGORY_LABELS, dayMeals, LEVEL_LABEL, dayPace, dayTotals, fmtNum, fmtNutrient, mealNutrients, MINIMUM_NUTRIENTS, NUTRIENT_LABELS, rateDay, rateMealEntry,
   type Rating, type Reason,
 } from '../lib/nutrition';
-import type { ISODate, Nutrients } from '../types';
+import type { ISODate, MealCategory, Nutrients } from '../types';
 import { MEAL_CATEGORIES } from '../types';
 import { LightDot, ProgressBar } from './ui';
 
 const KEYS: (keyof Nutrients)[] = ['calories', 'protein', 'carbs', 'fat', 'sodium'];
+/** Latest first. */
+const SNACKS: MealCategory[] = ['eveningSnack', 'afternoonSnack', 'morningSnack'];
 
 /** Dashboard card body: meal checklist, then on-track bars for the day. */
 export function TodayNutrition({ date, finished = false }: { date: ISODate; finished?: boolean }) {
@@ -20,6 +22,9 @@ export function TodayNutrition({ date, finished = false }: { date: ISODate; fini
   // While meals are still to come, rate the outlook (pace), not the partial totals.
   const outlook = meals.length > 0 && !pace.done;
   const rating: Rating = outlook ? outlookRating(pace) : rateDay(dayTotals(data.meals, date), meals.length, s);
+
+  // An extra snack goes with the last snack logged, so it does not use up a snack still to come.
+  const extraSnack = SNACKS.find((c) => meals.some((m) => m.category === c)) ?? 'morningSnack';
 
   return (
     <div className="stack">
@@ -49,6 +54,10 @@ export function TodayNutrition({ date, finished = false }: { date: ISODate; fini
           );
         })}
       </div>
+
+      <button type="button" className="btn-soft btn-block" onClick={() => open({ type: 'mealAdd', date, category: extraSnack })}>
+        + Add another snack
+      </button>
 
       <div>
         <span className="small muted">{outlook ? 'Day outlook: ' : 'Day rating: '}</span>
